@@ -11,6 +11,14 @@ The project demonstrates how an LLM agent can select different evidence and tool
 
 The current demo uses Microsoft (`MSFT`) and its SEC filings.
 
+## Demo
+
+The hybrid research workflow combines structured SEC XBRL data, deterministic calculation, and semantic retrieval over SEC filings.
+
+![Hybrid research demo](examples/hybrid_demo.png)
+
+See [`examples/sample_output.md`](examples/sample_output.md) for an example research result.
+
 ---
 
 ## Why This Project?
