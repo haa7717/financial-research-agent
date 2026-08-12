@@ -1,0 +1,23 @@
+# Virtual environment
+.venv/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Testing
+.pytest_cache/
+
+# Generated data
+data/raw/
+data/processed/
+data/index/
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
