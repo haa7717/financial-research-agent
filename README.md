@@ -1,5 +1,8 @@
 # Financial Research Agent
 
+> **Latest report (Dec 2026):** [PDF, Korean](reports/Financial_Research_Agent_Note_KR_202612.pdf)  
+> The code and results below are unchanged. The report adds further analysis of the same results.
+
 A financial research agent that combines SEC filing RAG, deterministic financial calculations, and structured SEC XBRL data through MCP.
 
 The project demonstrates how an LLM agent can select different evidence and tools depending on the research question:
