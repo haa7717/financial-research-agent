@@ -2,7 +2,8 @@
 import pytest
 
 from verification.compare import EMPTY, MATCH, MISMATCH, ROUNDED, UNVERIFIABLE, compare, identities
-from verification.dart_pdf import FilingMeta, Line, WrongFiling, assign, check_cover, parse_number, split_row
+from verification.dart_pdf import (FilingMeta, Line, WrongFiling, assign, blank_columns, check_cover, drop_broken,
+                                   parse_number, split_row)
 from verification.facts import ANNUAL, INSTANT, QUARTER, YTD, Fact, FactStore, NotAvailable, classify_duration, period_key
 from verification.mapping import account_for, clean_label
 from verification.targets import ASSETS, CAPEX, EQ, EQL, LIAB, REV, Target
@@ -102,3 +103,52 @@ def test_filing_that_does_not_balance_is_reported():
     assert [i.ok for i in identities(FactStore(bs))] == [False, False]
     r = compare(FactStore(bs), target(LIAB, "2026-09-30"), 700_000)
     assert r.status == MISMATCH and "공시 표 산식 불일치" in r.diagnosis
+
+
+def blank_fact(account, **kw):
+    f = fact(account, 0, **kw)
+    return Fact(**{**f.__dict__, "raw": ""})
+
+
+def test_optional_account_is_zero_only_with_blank_evidence():
+    t = Target("가상", "m.xlsx", "Raw_Data", ("A1",), "합계", "2026Q3YTD", "CFS", 1, ((1, REV), (1, "x_Opt", "optional")))
+    missing = FactStore([fact(REV, 100), fact("x_Other", 5)])           # 같은 기간의 다른 수치는 근거가 아니다
+    assert compare(missing, t, 100).status == UNVERIFIABLE
+
+    seen = FactStore([fact(REV, 100), blank_fact("x_Opt")])
+    r = compare(seen, t, 100)
+    assert r.status == MATCH and "공란을 0으로 처리" in r.note
+    with pytest.raises(NotAvailable, match="공란"):                      # 직접 조회하면 0이 아니라 공란이라고 답한다
+        seen.get("가상", "x_Opt", "CFS", "2026Q3YTD")
+
+    required = Target("가상", "m.xlsx", "Raw_Data", ("A1",), "단일", "2026Q3YTD", "CFS", 1, ((1, "x_Opt"),))
+    assert compare(seen, required, 0).status == UNVERIFIABLE
+
+
+def test_printed_value_in_another_filing_beats_blank():
+    store = FactStore([blank_fact("x_Opt", rcept="2", filed="2026-12-01"), fact("x_Opt", 7)])
+    assert store.get("가상", "x_Opt", "CFS", "2026Q3YTD").value == 7
+
+
+def test_blank_is_not_claimed_when_a_number_was_not_understood():
+    edges = [340, 440, 543]
+    label = [word("항목", 100)]
+    assert blank_columns(label, [word("16", 543)], edges) == [0, 1]
+    assert blank_columns(label, [word("16", 500)], edges) == []                       # 열에 배정하지 못한 숫자
+    assert blank_columns(label + [word("(5,950,45", 330)], [word("16", 543)], edges) == []
+    assert blank_columns(label + [word("N/A", 341)], [word("16", 543)], edges) == [1]  # 글자가 있는 칸
+
+
+def test_number_split_across_lines_is_dropped_not_joined():
+    rows = [("기타비용", [word("22,045,761", 340)]), ("합계 135,979,19", []), ("", [word("49,893,826", 200)]),
+            ("", [word("1", 340)]), ("다음", [word("5", 340)])]
+    assert [r[0] for r in drop_broken(rows)] == ["기타비용", "다음"]
+    assert split_row(Line("", [word("7)", 100)]))[1] == []
+
+
+def test_mcp_summary_separates_targets_from_compared():
+    from mcp_server.dart_server import count_by_status
+    results = [compare(STORE, target(), 300_123_456), compare(STORE, target(), 1),
+               compare(STORE, target(period="2021Q3"), 1), compare(STORE, target(), None)]
+    n = count_by_status(results)
+    assert (n["targets"], n["compared"], n["matched"], n["mismatched"], n["unverifiable"], n["empty_in_model"]) == (4, 2, 1, 1, 1, 1)

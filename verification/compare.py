@@ -39,12 +39,13 @@ def resolve(store: FactStore, t: Target, period: str | None = None, scope: str |
         try:
             f = store.get(t.company, account, scope, period)
         except NotAvailable:
-            # 같은 표에 행은 있으나 해당 기간이 공란인 경우만 0으로 본다
-            same = [x for x in store.facts if x.company == t.company and x.scope == scope and x.period == period]
-            if flag and same:
-                notes.append("공시 공란을 0으로 처리")
-                continue
-            raise
+            # 파서가 그 계정의 행과 빈 칸을 함께 확인한 경우만 0으로 본다. 추출 누락이면 확인 불가로 남긴다.
+            blank = store.blank(t.company, account, scope, period) if flag else None
+            if blank is None:
+                raise
+            notes.append(f"{blank.label} 공란을 0으로 처리 (p.{blank.printed_page})")
+            used.append(blank)
+            continue
         total += sign * f.value
         used.append(f)
     if len(t.terms) > 1:
@@ -165,7 +166,7 @@ def identities(store: FactStore) -> list[IdentityResult]:
     """공시 문서 안에서 합계와 산식이 맞는지 보고서별로 확인한다."""
     by: dict[tuple, dict[str, Fact]] = {}
     for f in store.facts:
-        if f.account:
+        if f.account and not f.is_blank:
             by.setdefault((f.company, f.rcept_no, f.scope, f.period), {})[f.account] = f
     out = []
     for key, facts in sorted(by.items()):

@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -134,6 +135,9 @@ def build_embeddings():
     index_info = {
         "embedding_model": EMBEDDING_MODEL,
         "num_chunks": len(chunks),
+        "chunks_sha256": hashlib.sha256(
+            CHUNKS_PATH.read_bytes()
+        ).hexdigest(),
         "embedding_dimension": int(
             embedding_matrix.shape[1]
         ),

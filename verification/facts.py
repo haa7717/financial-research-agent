@@ -34,6 +34,11 @@ class Fact:
     printed_page: int | None
 
     @property
+    def is_blank(self) -> bool:
+        """표에 행은 있고 이 기간의 칸만 비어 있음을 파서가 확인한 기록. 0이 인쇄된 경우와 다르다."""
+        return self.raw == ""
+
+    @property
     def period(self) -> str:
         return period_key(self.period_type, self.end)
 
@@ -75,19 +80,27 @@ class FactStore:
     def __init__(self, facts: list[Fact]):
         self.facts = facts
         self._index: dict[tuple, list[Fact]] = {}
+        self._blanks: dict[tuple, list[Fact]] = {}
         for f in facts:
             if f.account:
-                self._index.setdefault((f.company, f.account, f.scope, f.period), []).append(f)
+                (self._blanks if f.is_blank else self._index).setdefault((f.company, f.account, f.scope, f.period), []).append(f)
 
     def find(self, company: str, account: str, scope: str, period: str) -> list[Fact]:
         """같은 수치가 여러 보고서에 있으면 최근 제출 순으로 돌려준다."""
         return sorted(self._index.get((company, account, scope, period), []),
                       key=lambda f: (f.filed, f.rcept_no), reverse=True)
 
+    def blank(self, company: str, account: str, scope: str, period: str) -> Fact | None:
+        """해당 칸이 공란이라는 원문 근거. 추출하지 못한 경우에는 None이다."""
+        hits = self._blanks.get((company, account, scope, period), [])
+        return max(hits, key=lambda f: (f.filed, f.rcept_no)) if hits else None
+
     def get(self, company: str, account: str, scope: str, period: str) -> Fact:
         hits = self.find(company, account, scope, period)
         if hits:
             return hits[0]
+        if b := self.blank(company, account, scope, period):
+            raise NotAvailable(f"공시 표의 {period} 칸이 공란 (p.{b.printed_page})")
         if company not in {f.company for f in self.facts}:
             reason = f"'{company}' 공시가 자료에 없음"
         elif not any(k[0] == company and k[1] == account for k in self._index):

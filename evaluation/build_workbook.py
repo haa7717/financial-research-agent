@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import csv
 import json
 import subprocess
 import sys
@@ -16,7 +17,10 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter as L
 
-from evaluation.run import run
+from evaluation import holdout
+from evaluation.agent_eval import RUNS, questions
+from evaluation.run import run, rows as gold_rows
+from verification.facts import FactStore
 from verification.compare import SOURCE_UNIT, identities, tolerance
 from verification.pipeline import ROOT, input_count, load_store, verify
 from verification.targets import ALL, UNIT_NAME
@@ -111,9 +115,12 @@ def build() -> None:
     wb.remove(wb.active)
     S = Sheet(wb, "Summary", "FRA Validation Workbook", "Financial Research Agent, Filing-to-Model Verification. 작성 임민하, 기준일 2026-12-24. 검증 대상은 개인 프로젝트로 작성한 재무모델 2개", [34, 15, 15, 15, 15, 15, 15, 40])
 
-    F = Sheet(wb, "Findings", "불일치와 판단", "모델과 공시가 다른 셀을 원인별로 정리. 모델 값은 변경하지 않음", [6, 12, 14, 40, 52, 46, 34, 32])
-    F.table(["번호", "회사", "모델 셀 (Raw_Data)", "내용", "원인", "판단", "영향", "작성자 결정 사항"],
-            [(x["id"], x["company"], x["cells"], x["title"], x["cause"], x["judgement"], x["impact"], x["action"]) for x in findings], wrap=range(8))
+    F = Sheet(wb, "Findings", "불일치와 판단", "모델과 공시가 다른 10개 셀을 네 가지로 구분. 불일치가 모두 입력 오류인 것은 아님. 모델 원본은 변경하지 않음", [6, 11, 13, 18, 34, 48, 50, 32, 30, 28])
+    F.table(["번호", "회사", "모델 셀 (Raw_Data)", "구분", "내용", "원인", "판단", "근거 수준", "영향", "작성자 결정 사항"],
+            [(x["id"], x["company"], x["cells"], x["category"], x["title"], x["cause"], x["judgement"], x["confidence"], x["impact"], x["action"]) for x in findings], wrap=range(10))
+    F.section("구분별 셀 수")
+    kinds = ["입력 오류", "계정 분류 차이", "반올림 차이", "공시 표와 주석의 차이"]
+    F.table(["", "", "", "구분", "셀 수"], [("", "", "", k, sum(len(x["cells"].split(",")) for x in findings if x["category"] == k)) for k in kinds], {4: "0"})
     F.section("공시 값을 반영했을 때의 모델 결과")
     r0 = F.row
     F.table(["", "회사", "", "항목", "현재 모델", "공시 값 반영", "차이"],
@@ -122,7 +129,7 @@ def build() -> None:
     F.ws.cell(F.row - 1, 3, impact["method"]).font = font(color="6B6B6B")
 
     # 공시 수치
-    D = Sheet(wb, "Filing_Data", "공시 추출 수치", "공시 PDF에서 코드로 추출해 계정에 연결한 수치. 인쇄 값과 표 단위를 그대로 두고 원 환산은 수식으로 계산", [6, 11, 16, 9, 7, 34, 44, 8, 13, 11, 11, 19, 8, 9, 19, 9, 11])
+    D = Sheet(wb, "Filing_Data", "공시 추출 수치", "공시 PDF에서 코드로 추출해 계정에 연결한 수치. 인쇄 값과 표 단위를 그대로 두고 원 환산은 수식으로 계산", [6, 11, 16, 9, 7, 34, 44, 8, 13, 11, 11, 19, 8, 9, 19, 9, 11, 11])
     facts = [f for f in store.facts if f.account]
     at = {}
     rows = []
@@ -130,14 +137,14 @@ def build() -> None:
         n = D.row + 1 + i
         at[id(f)] = n
         rows.append((i + 1, f.company, f.rcept_no, f.statement, SCOPE[f.scope], f.label, f.account, PTYPE[f.period_type], f.period,
-                     f.start, f.end, f.value // SOURCE_UNIT[f.unit], f.unit, SOURCE_UNIT[f.unit], f"=M{n}*O{n}", f.printed_page, f.filed))
+                     f.start, f.end, 0 if f.is_blank else f.value // SOURCE_UNIT[f.unit], f.unit, SOURCE_UNIT[f.unit], f"=M{n}*O{n}", f.printed_page, f.filed, "공란 확인" if f.is_blank else None))
     top, _ = D.table(["번호", "회사", "접수번호", "표", "범위", "공시 계정명", "표준 계정 코드", "기간 구분", "기간", "시작일", "종료일",
-                      "공시 값", "단위", "원 환산", "원 단위 값", "쪽 (PDF 하단)", "제출일"], rows, {11: NUM, 13: "#,##0", 14: NUM}, inputs=(11,))
+                      "공시 값", "단위", "원 환산", "원 단위 값", "쪽 (PDF 하단)", "제출일", "비고"], rows, {11: NUM, 13: "#,##0", 14: NUM}, inputs=(11,))
     D.freeze(top, 3)
 
     # 셀별 대조
     R = Sheet(wb, "Reconciliation", "모델 셀별 대조", "모델 값과 공시 값을 원 단위로 환산해 비교. 공시 값은 Filing_Data 참조 수식. 기간이 'A=B-C'이면 B에서 C를 뺀 계산값",
-              [6, 11, 10, 34, 26, 7, 19, 8, 7, 19, 19, 17, 13, 13, 15, 30, 34, 32, 14, 8])
+              [6, 11, 10, 34, 26, 7, 19, 8, 7, 19, 19, 17, 13, 13, 15, 30, 40, 32, 14, 8, 20])
     rows, py = [], []
     n0 = R.row + 1
     for company in ALL:
@@ -162,10 +169,11 @@ def build() -> None:
                          "반대" if t.sign < 0 else "같음", f"=H{n}*{t.unit}" if r.model_won is not None else None, formula,
                          f"=K{n}-L{n}" if formula else None, tol, status, kind, r.diagnosis,
                          r.note if r.status != "입력 없음" else "모델에 값이 없음", acc, pages,
-                         r.facts[0].url if r.facts else None))
+                         r.facts[0].url if r.facts else None,
+                         next((x["category"] for x in findings if r.status == "불일치" and x["company"] == company and t.cell in x["cells"].split(", ")), None)))
             py.append(r.status)
     top, first = R.table(["번호", "회사", "모델 셀", "항목", "기간", "범위", "모델 값", "모델 단위", "부호", "모델 값 (원)", "공시 값 (원)",
-                          "차이 (원)", "허용 오차 (원)", "상태", "기간 구분", "불일치 진단", "처리 내용 또는 보류 사유", "접수번호", "쪽", "원문"],
+                          "차이 (원)", "허용 오차 (원)", "상태", "기간 구분", "불일치 진단", "처리 내용 또는 보류 사유", "접수번호", "쪽", "원문", "최종 구분"],
                          rows, {6: "#,##0;(#,##0);0", 9: NUM, 10: NUM, 11: NUM, 12: "#,##0"}, inputs=(6,), links=(19,))
     last = first + len(rows) - 1
     R.freeze(top, 4)
@@ -184,16 +192,19 @@ def build() -> None:
     flag(I.ws, f"L{i1}:L{i2}", f"L{i1}", "불일치")
 
     # 정답 대조
-    G = Sheet(wb, "Gold_Extraction", "추출 정확도, 원문 정답 대조", "정답은 공시 페이지 이미지를 파서와 따로 읽어 작성 (AI 도구 사용). 마지막 열은 작성자가 원문을 직접 확인한 뒤 기입하는 칸",
-              [6, 11, 16, 8, 7, 34, 7, 13, 20, 8, 20, 20, 9, 9, 9, 16])
+    G = Sheet(wb, "Gold_Extraction", "추출 정확도, 원문 정답 대조", "정답은 AI 도구가 공시 페이지 이미지를 파서와 따로 읽어 작성. 노란 칸은 작성자가 원문을 직접 확인한 뒤 기입하며, AI의 2차 대조와 구분함",
+              [6, 11, 16, 8, 7, 34, 7, 13, 20, 8, 20, 20, 9, 9, 9, 16, 9, 30])
+    with open(HERE / "gold" / "extraction_recheck.csv", encoding="utf-8") as f:
+        recheck = {r["id"]: r for r in csv.DictReader(f)}
     rows = []
     for i, g in enumerate(ev["extraction"]):
         n = G.row + 1 + i
         rows.append((g["id"], g["company"], g["rcept_no"], int(g["printed_page"]), g["statement"], g["label_in_filing"], SCOPE[g["scope"]],
                      g["period"], g["printed_value"], g["printed_unit"], int(g["value_won"]), g["system_value"],
-                     f'=IF(L{n}=M{n},"일치","불일치")', "일치" if g["unit_ok"] else "불일치", "일치" if g["source_ok"] else "불일치", None))
+                     f'=IF(L{n}=M{n},"일치","불일치")', "일치" if g["unit_ok"] else "불일치", "일치" if g["source_ok"] else "불일치", None,
+                     int(recheck[g["id"]]["pdf_page"]), f'{recheck[g["id"]]["result"]}. {recheck[g["id"]]["checked_by"]}, {recheck[g["id"]]["date"]}'))
     top, g1 = G.table(["번호", "회사", "접수번호", "쪽", "표", "공시 계정명", "범위", "기간", "인쇄된 값", "단위", "정답 (원)", "시스템 값 (원)",
-                       "값", "단위", "쪽", "작성자 직접 확인"], rows, {10: NUM, 11: NUM}, inputs=(8, 10))
+                       "값", "단위", "쪽", "작성자 직접 확인", "PDF 파일 쪽", "AI 2차 대조 (다른 PDF 엔진)"], rows, {10: NUM, 11: NUM}, inputs=(8, 10))
     g2 = g1 + len(rows) - 1
     for n in range(g1, g2 + 1):
         G.ws[f"Q{n}"].fill = PatternFill("solid", fgColor="FFF9DB")
@@ -238,6 +249,72 @@ def build() -> None:
                        x["diagnosis"], {True: "맞음", False: "틀림", None: ""}[x["diagnosed"]]) for x in ev["injection"]], {5: "#,##0", 6: "#,##0.###"})
     J.freeze(top, 2)
 
+    # 공란 근거
+    B = Sheet(wb, "Blank_Evidence", "공란을 0으로 처리한 셀의 재검토", "최초 버전에서 '공시 공란을 0으로 처리'로 기록된 7개 셀을 원문과 다시 대조", [12, 10, 26, 14, 18, 18, 34, 60, 12])
+    B.table(["회사", "모델 셀", "항목", "기간", "모델 값", "공시 값", "공시 위치", "재검토 결과", "판정"], [
+        ("비츠로셀", c, "기타 비용 (천원)", p, v, v, "접수번호 20261112000289, 59쪽 주석 29",
+         "분기 주석에 복리후생비 행이 없어 공란이 아니었음. 합계에서 역산하던 방식을 없애고 인쇄된 '기타' 금액과 직접 비교", "일치")
+        for c, p, v in [("F86", "2025Q3YTD", 14527515), ("G86", "2026Q3YTD", 16128327), ("H86", "2025Q3", 6022739), ("I86", "2026Q3", 5289427)]] + [
+        ("디와이파워", "F58", "기타유동자산 (원)", "2024-12-31", 5508292422, 5508292422, "접수번호 20260316001465, 28쪽",
+         "당기법인세자산의 2024년 칸이 공란. 유동자산 6개 항목의 합계가 소계 199,186,839,753원과 일치", "공란 인정, 일치"),
+        ("디와이파워", "E64", "기타비유동자산 (원)", "2023-12-31", 4689299735, 4689299735, "접수번호 20260316001465, 28쪽",
+         "당기손익인식금융자산의 2023년 칸이 공란. 비유동자산 8개 항목의 합계가 소계 135,579,220,941원과 일치", "공란 인정, 일치"),
+        ("디와이파워", "F64", "기타비유동자산 (원)", "2024-12-31", 4004490061, 4004490061, "접수번호 20260316001465, 28쪽",
+         "당기손익인식금융자산과 기타비유동자산의 2024년 칸이 공란. 비유동자산 7개 항목의 합계가 소계 154,208,452,688원과 일치", "공란 인정, 일치")],
+        {4: "#,##0", 5: "#,##0"}, wrap=(6, 7), inputs=(4, 5))
+
+    # 수정 제안
+    corr = json.loads((HERE / "corrections.json").read_text(encoding="utf-8"))
+    C = Sheet(wb, "Corrections", "모델 수정 제안", corr["status"], [12, 18, 32, 18, 18, 12, 18, 16, 56, 48])
+    c0 = C.row + 1
+    C.table(["회사", "셀", "항목", "수정 전", "수정 후", "변화", "공시 값 (원)", "구분", "근거", "수정했을 때의 결과"],
+            [(x["company"], x["cell"], x["item"], x["before"], x["after"], f"=F{c0 + i}-E{c0 + i}", x["filing"], x["category"], x["basis"], x["effect"])
+             for i, x in enumerate(corr["rows"])], {3: "#,##0", 4: "#,##0", 5: "#,##0;-#,##0;0", 6: "#,##0"}, wrap=(8, 9), inputs=(3, 4, 6))
+    C.ws.cell(C.row, 2, "계정 분류 차이 6개 셀은 외부 데이터의 기준을 따른 값이라 오류로 확정하지 않음. 공시 값으로 바꿨을 때의 결과는 Findings 하단").font = font(color="6B6B6B")
+
+    # 일반화 시험
+    H = Sheet(wb, "Holdout", "개발에 쓰지 않은 공시의 추출 시험", "파크시스템스 2026년 3분기 분기보고서. 정답은 파서 출력을 보기 전에 이미지에서 읽어 고정 (AI 도구 사용, 작성자 확인 전)",
+              [6, 8, 7, 30, 7, 13, 20, 8, 20, 20, 20, 20, 52])
+    hold = gold_rows("holdout.csv")
+    init = {x["id"]: x["result"] for x in json.loads((HERE / "history/holdout_parksystems_initial.json").read_text(encoding="utf-8"))["items"]}
+    hs = FactStore.load(holdout.SNAPSHOT)
+    now = {x["id"]: x["result"] for x in holdout.grade(hs.facts)}
+    why = {"H06": "계정명 '매출채권 및 기타 유동 채권'이 허용 목록에 없음", "H09": "계정명 '단기매입채무'가 허용 목록에 없음", "H18": "자산총계가 '자산'으로만 표시됨",
+           "H12": "숫자가 칸 안에서 두 줄로 나뉨", "H14": "숫자가 칸 안에서 두 줄로 나뉨"}
+    rows = []
+    for g in hold:
+        f = next((x for x in hs.facts if x.scope == g["scope"] and x.period == g["period"] and x.value == int(g["value_won"]) and x.printed_page == int(g["printed_page"])), None)
+        rows.append((g["id"], int(g["printed_page"]), g["statement"], g["label_in_filing"], SCOPE[g["scope"]], g["period"], g["printed_value"], g["printed_unit"],
+                     int(g["value_won"]), f.value if f else None, init[g["id"]], now[g["id"]], why.get(g["id"])))
+    top, h1 = H.table(["번호", "쪽", "표", "공시 계정명", "범위", "기간", "인쇄된 값", "단위", "정답 (원)", "추출 값 (원)", "첫 시험 (파서 수정 전)", "현재 파서", "실패 원인"], rows, {8: NUM, 9: NUM}, wrap=(12,), inputs=(6, 8))
+    h2 = h1 + len(rows) - 1
+    H.ws.cell(H.row, 2, "첫 시험에서는 나뉜 숫자의 조각 4개가 계정에 연결되지 않은 값으로 저장됐다. 현재 파서는 이런 행을 버린다. 이 공시에 맞춰 계정명을 추가하지 않아 결과 건수는 같다.").font = font(color="6B6B6B")
+
+    # Agent 전체 평가
+    runs = sorted(RUNS.glob("*.json")) if RUNS.exists() else []
+    agent_run = json.loads(runs[-1].read_text(encoding="utf-8")) if runs else None
+    done = {r["id"]: r for r in agent_run["records"]} if agent_run else {}
+    A = Sheet(wb, "Agent_Eval", "LLM을 포함한 Agent 전체 평가",
+              f'모델 {agent_run["model"]}, 실행 {agent_run["started_at"]}, 코드 {agent_run["commit"]}' if agent_run else
+              "미실행. 이 환경에서 OpenAI API에 접속할 수 없었음. 실행 방법은 docs/agent_evaluation.md. 조회 도구의 시험 결과와 별개", [6, 22, 52, 46, 38, 12, 60, 60, 16])
+    A.table(["번호", "유형", "질문", "기준 답", "원문 근거", "자동 채점", "호출한 도구와 인자", "최종 답변", "사람 확인"], [
+        (q["id"], q["category"], q["question"], q["reference"], q["source"], done.get(q["id"], {}).get("status", "미실행"),
+         "\n".join(f'{c["tool"]} {json.dumps(c["arguments"], ensure_ascii=False)}' for c in done.get(q["id"], {}).get("calls", [])) or None,
+         done.get(q["id"], {}).get("answer") or done.get(q["id"], {}).get("error"), done.get(q["id"], {}).get("manual_review")) for q in questions()], wrap=range(1, 9))
+
+    # 최초 결과와 비교
+    old = json.loads((HERE / "history/2026-12-24_initial_results.json").read_text(encoding="utf-8"))
+    six = lambda r: sum(v["n"] for k, v in r["injection"].items() if k != "최소 단위 +1")
+    Z = Sheet(wb, "History", "최초 검증 결과와 최종 검수 결과", "최초 결과는 코드 fd3aa80 기준. 원본은 evaluation/history에 보존", [36, 16, 16, 12, 80])
+    z0 = Z.row + 1
+    tot = lambda r, k: sum(m.get(k, 0) for m in r["model"].values())
+    data = [("대조한 셀", tot(old, "compared"), tot(ev["summary"], "compared"), "변화 없음"), ("불일치 셀", tot(old, "불일치"), tot(ev["summary"], "불일치"), "건수는 같고 구분을 네 가지로 명확히 함"),
+            ("추출 정답 일치", old["extraction"]["value_ok"], ev["summary"]["extraction"]["value_ok"], "변화 없음"),
+            ("오류 삽입, 유형 6종", six(old), six(ev["summary"]), "연결/별도 착오가 241건에서 234건으로 감소. 공란 여부를 확인하지 않고 0으로 보던 규칙이 만든 잘못된 시험 사례 7건이 빠짐"),
+            ("오류 삽입, 최소 단위 +1 탐지", old["injection"]["최소 단위 +1"]["detected"], ev["summary"]["injection"]["최소 단위 +1"]["detected"], "변화 없음"),
+            ("자동 테스트", 51, len(tests), "공란 근거, 나뉜 숫자, MCP 집계, 색인 정합성, 스냅샷 해시, 일반화 시험, Agent 평가 스크립트 시험 추가")]
+    Z.table(["항목", "최초", "최종 검수", "변화", "설명"], [(a, b, c, f"=D{z0 + i}-C{z0 + i}", d) for i, (a, b, c, d) in enumerate(data)], {1: "#,##0", 2: "#,##0", 3: "#,##0;-#,##0;0"}, wrap=(4,), inputs=(1,))
+
     U = Sheet(wb, "Unit_Tests", "자동 테스트", "단위 테스트는 합성 데이터로 규칙을 확인. 공시 스냅샷 회귀는 정답셋 결과가 유지되는지 확인", [18, 28, 78, 10])
     top, u1 = U.table(["구분", "파일", "테스트", "결과"], tests)
     u2 = u1 + len(tests) - 1
@@ -254,12 +331,13 @@ def build() -> None:
         ("허용 오차", "모델 단위가 더 크면 그 단위의 절반, 천원 주석을 원으로 옮긴 셀은 1천원, 그 밖은 0", "반올림과 입력 오류를 구분"),
         ("부호", "공시 부호를 저장하고, 모델이 지출을 양수로 적는 셀만 반대 부호로 지정", "비츠로셀 모델은 CAPEX를 양수, 디와이파워 모델은 음수로 적음"),
         ("계정 연결", "허용 계정명 목록에 있고 하나로 정해질 때만 연결. 나머지는 미매핑", "유동과 비유동에 같은 계정명이 있음"),
-        ("공란", "같은 표에 행이 있고 해당 기간만 빈 경우에 한해 합산에서 0으로 처리하고 기록", "누락과 0을 구분"),
+        ("공란", "파서가 그 계정의 행과 빈 칸을 함께 확인한 기록이 있을 때만 합산에서 0으로 처리. 기록이 없으면 확인 불가", "추출 누락과 공란을 구분"),
+        ("나뉜 숫자", "칸 안에서 줄바꿈된 숫자는 이어 붙이지 않고 버림", "잘못 이어 붙인 값이 저장되는 것을 방지"),
         ("중복과 정정", "같은 수치가 여러 보고서에 있으면 최근 제출분을 쓰고 값이 다르면 재작성으로 기록", "이번 자료에서는 겹치는 94개 항목의 값이 모두 같았음"),
         ("문서 확인", "PDF 표지의 회사명과 기간 종료일이 목록과 다르면 중단", "다른 회사나 기간의 파일이 섞이는 것을 방지"),
     ], wrap=(1, 2))
 
-    Q = Sheet(wb, "Sources", "출처", "접수번호는 재무모델 Sources 시트에서 옮김. PDF에는 접수번호가 인쇄되지 않아 DART 화면과의 재확인이 필요", [12, 34, 18, 13, 26, 62, 50])
+    Q = Sheet(wb, "Sources", "출처", "접수번호는 재무모델 Sources 시트에서 옮김. PDF에 인쇄되지 않고 DART가 자동 조회를 허용하지 않아 작성자의 화면 확인이 필요", [12, 34, 18, 13, 26, 62, 50])
     Q.section("검증에 사용한 공시")
     Q.table(["회사", "보고서", "접수번호", "제출일", "보고 기간", "원문", "비고"],
             [(f["company"], f["report"], f["rcept_no"], f["filed"], f'{f["period_start"]} ~ {f["period_end"]}',
@@ -270,6 +348,9 @@ def build() -> None:
         ("디와이파워", "2023년 사업보고서", "20240313001240", "2024-03-13", "2023년 상각비", "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20240313001240", "모델 Sources의 D4"),
         ("비츠로셀", "2023년 사업보고서", "", "", "2021년, 2022년, 2023년 상각비", "", "모델이 외부 데이터를 사용한 기간. 접수번호 미확인"),
         ("비츠로셀", "2024년~2026년 1분기와 반기보고서", "", "", "분기 단독 실적", "", "모델이 외부 데이터를 사용한 기간. 접수번호 미확인")], links=(5,), wrap=(6,))
+    Q.section("일반화 시험에 사용한 공시")
+    Q.table(["회사", "보고서", "접수번호", "제출일", "보고 기간", "원문", "비고"],
+            [("파크시스템스", "2026년 3분기 분기보고서", "미확인", "2026-11-13", "2026-01-01 ~ 2026-09-30", "", "작성자가 내려받은 PDF 원문. 파서 개발에 사용하지 않음")], wrap=(6,))
     Q.section("Microsoft")
     Q.table(["회사", "자료", "식별 번호", "제출일", "기간", "원문", "비고"], [
         ("Microsoft", "FY2026 10-K", "0001193125-26-323660", "2026-07-29", "2025-07-01 ~ 2026-06-30", "https://www.sec.gov/Archives/edgar/data/0000789019/000119312526323660/msft-20260630.htm", "정답 S01~S04"),
@@ -299,26 +380,30 @@ def build() -> None:
         ("추출 정확도 (원문 정답)", len(ev["extraction"]), ok("Gold_Extraction", "N", g1, g2, "일치"), "값, 기간, 범위가 모두 맞아야 일치. 파서를 만들 때 쓴 공시와 같은 문서라 새 문서의 정확도는 아님"),
         ("  단위", len(ev["extraction"]), ok("Gold_Extraction", "O", g1, g2, "일치"), "원과 천원"),
         ("  출처 쪽수", len(ev["extraction"]), ok("Gold_Extraction", "P", g1, g2, "일치"), "PDF 하단 쪽수"),
+        ("개발에 쓰지 않은 공시의 추출", len(hold), f'=COUNTIF(Holdout!$M${h1}:$M${h2},"추출과 계정 연결")', "파크시스템스 1건. 값 추출은 18건, 계정 연결까지 15건, 추출 못함 2건, 틀린 값 0건"),
         ("계산 정확도", len(ev["calculation"]), ok("Gold_Other", "H", c1, c2, "일치"), "증가율, 이익률, 4분기, 최근 12개월"),
         ("답변 보류와 답변", len(ev["abstention"]), ok("Gold_Other", "H", a1, a2, "일치"), "근거 없는 질의 12건, 근거 있는 질의 12건. LLM이 아닌 조회 도구의 응답"),
         ("Microsoft XBRL 선택", len(ev["sec"]), ok("Gold_Other", "H", s1, s2, "일치"), "연간 4건, 분기 4건"),
         ("공시 문서 내 산식", len(ids), ok("Identity_Checks", "L", i1, i2, "통과"), "불일치 2건은 같은 표의 같은 원인 (F1)"),
-        ("오류 삽입, 유형 6종", f"=SUM(Error_Injection!C{e1}:C{e2 - 1})", f"=SUM(Error_Injection!D{e1}:D{e2 - 1})", "단위, 부호, 기간, 범위, 자리 바뀜"),
+        ("오류 삽입, 유형 6종", f"=SUM(Error_Injection!C{e1}:C{e2 - 1})", f"=SUM(Error_Injection!D{e1}:D{e2 - 1})", "일부러 넣은 오류를 규칙이 잡는지 본 시험. 실제 오류 탐지율이 아님"),
         ("오류 삽입, 최소 단위 +1", f"=Error_Injection!C{e2}", f"=Error_Injection!D{e2}", "미탐지는 허용 오차 1천원을 둔 상각비 등의 셀"),
-        ("자동 테스트", len(tests), ok("Unit_Tests", "E", u1, u2, "통과"), "건너뜀 2건은 RAG 색인이 필요한 테스트"),
+        ("자동 테스트", len(tests), ok("Unit_Tests", "E", u1, u2, "통과"), "건너뜀은 RAG 색인이 필요한 테스트"),
     ]
     S.table(["시험", "표본", "통과", "비율", "기준과 해석", "", "", ""],
             [(a, b, c, f"=D{n + i}/C{n + i}", d, None, None, None) for i, (a, b, c, d) in enumerate(data)],
             {1: "#,##0", 2: "#,##0", 3: "0.0%"})
-    S.section("3. 확인하지 못한 것")
-    for t in ["LLM이 작성하는 최종 답변과 RAG 검색 정확도는 평가하지 않음 (OpenAI API를 호출할 수 없는 환경)",
-              "Open DART API는 응답 해석만 합성 예시로 시험. 실제 서버 호출은 인증키가 있는 환경에서 확인 필요",
-              "정정공시 처리는 합성 예시로만 시험. 사용한 공시 4건 중 정정보고서는 없음",
-              "정답 48건은 AI 도구가 페이지 이미지를 읽어 작성. 작성자의 직접 확인 전",
-              "12월 결산 제조업 2개사만 확인. 금융업 양식과 다른 결산월은 지원하지 않음"]:
-        S.ws.cell(S.row, 2, t).font = font()
-        S.row += 1
-    S.row += 1
+    S.section("3. 검증한 기능과 검증하지 못한 기능")
+    agent_state = "미검증. 실행 결과가 없음" if not agent_run else f'{agent_run["model"]}로 실행. Agent_Eval 시트 참고'
+    S.table(["기능", "상태", "", "", "", "내용", "", ""], [(a, b, None, None, None, c, None, None) for a, b, c in [
+        ("국내 공시 추출과 셀 대조", "검증함", "공시 4건, 셀 470개"),
+        ("개발에 쓰지 않은 공시의 추출", "일부 검증", "1건 20개 수치. Holdout 시트"),
+        ("근거 없는 질의의 보류", "조회 도구만 검증", "LLM의 답변이 아니라 조회 도구의 응답 24건"),
+        ("Microsoft XBRL 기간 선택", "검증함", "저장한 관측치 기준. 이 환경에서 실시간 호출은 못함"),
+        ("LLM을 포함한 Agent 전체 답변", agent_state, "대표 질문 12개와 실행 스크립트를 준비"),
+        ("RAG 검색", "미검증", "색인 정합성 규칙만 단위 테스트. 실제 색인과 검색 정확도는 미확인"),
+        ("Open DART API", "미검증", "응답 해석만 합성 예시로 시험. 이 환경에서 접속 불가"),
+        ("정정공시 처리", "미검증", "합성 예시로만 시험. 사용한 공시에 정정보고서가 없음")]])
+    S.row += 0
     S.section("4. 표기")
     for t in ["파란 글씨는 직접 입력한 값, 초록 글씨는 다른 시트 참조, 검정은 계산값과 설명",
               "일치: 차이 0원 / 반올림 일치: 허용 오차 이내 / 불일치: 허용 오차 초과 / 확인 불가: 해당 기간 공시를 보유하지 않음",
@@ -330,6 +415,9 @@ def build() -> None:
     c = S.ws.cell(S.row, 3, "=" + "+".join(f'ABS(COUNTIF({rng("O")},"{s}")-{v})' for s, v in expect.items()))
     c.font, c.number_format = font(bold=True), "0"
 
+    order = ["Summary", "Findings", "Corrections", "Reconciliation", "Filing_Data", "Blank_Evidence", "Identity_Checks", "Gold_Extraction", "Holdout",
+             "Gold_Other", "Agent_Eval", "Error_Injection", "Injection_Log", "Unit_Tests", "Rules", "History", "Sources"]
+    wb._sheets.sort(key=lambda w: order.index(w.title))
     for ws in wb:
         ws.page_setup.orientation, ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = "landscape", 1, 0
         ws.sheet_properties.pageSetUpPr.fitToPage = True

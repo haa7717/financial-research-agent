@@ -1,0 +1,21 @@
+id,company,printed_page,statement,label_in_filing,account,scope,period,printed_value,printed_unit,value_won
+H01,파크시스템스,38,IS,수익,ifrs-full_Revenue,CFS,2026Q3,"61,951,810,901",원,61951810901
+H02,파크시스템스,38,IS,수익,ifrs-full_Revenue,CFS,2025Q3YTD,"148,839,400,948",원,148839400948
+H03,파크시스템스,38,IS,매출원가,ifrs-full_CostOfSales,CFS,2026Q3YTD,"49,682,267,466",원,49682267466
+H04,파크시스템스,38,IS,매출총이익,ifrs-full_GrossProfit,CFS,2025Q3,"31,089,085,070",원,31089085070
+H05,파크시스템스,37,BS,현금및현금성자산,ifrs-full_CashAndCashEquivalents,CFS,2026-09-30,"83,268,664,043",원,83268664043
+H06,파크시스템스,37,BS,매출채권 및 기타 유동 채권,x_TradeAndOtherReceivablesCurrent,CFS,2026-09-30,"62,580,781,793",원,62580781793
+H07,파크시스템스,37,BS,자산총계,ifrs-full_Assets,CFS,2025-12-31,"349,922,446,098",원,349922446098
+H08,파크시스템스,38,BS,부채총계,ifrs-full_Liabilities,CFS,2026-09-30,"136,048,264,608",원,136048264608
+H09,파크시스템스,37,BS,단기매입채무,x_TradePayablesCurrent,CFS,2026-09-30,"11,907,598,763",원,11907598763
+H10,파크시스템스,37,BS,기타 비유동 자산,x_OtherNonCurrentAssets,CFS,2025-12-31,"7,995,072",원,7995072
+H11,파크시스템스,40,CF,영업활동현금흐름,ifrs-full_CashFlowsFromUsedInOperatingActivities,CFS,2026Q3YTD,"(1,206,467,454)",원,-1206467454
+H12,파크시스템스,71,NOTE,제품 및 재공품의 변동,note_InventoryChange,CFS,2026Q3YTD,"(12,446,257)",천원,-12446257000
+H13,파크시스템스,71,NOTE,지급수수료,note_Fees,CFS,2026Q3,"2,675,391",천원,2675391000
+H14,파크시스템스,71,NOTE,"매출원가, 판매비와관리비 합계",note_Total,CFS,2026Q3YTD,"135,979,191",천원,135979191000
+H15,파크시스템스,71,NOTE,무형자산상각비,note_Amortization,CFS,2025Q3YTD,"357,134",천원,357134000
+H16,파크시스템스,82,IS,수익,ifrs-full_Revenue,OFS,2026Q3YTD,"131,075,871,955",원,131075871955
+H17,파크시스템스,82,IS,영업이익(손실),dart_OperatingIncomeLoss,OFS,2026Q3,"15,038,612,693",원,15038612693
+H18,파크시스템스,81,BS,자산,ifrs-full_Assets,OFS,2026-09-30,"460,087,112,413",원,460087112413
+H19,파크시스템스,82,BS,자본총계,ifrs-full_Equity,OFS,2025-12-31,"214,918,364,686",원,214918364686
+H20,파크시스템스,84,CF,유형자산의 취득,ifrs-full_PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,OFS,2026Q3YTD,"(48,556,922,652)",원,-48556922652

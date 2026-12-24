@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -16,6 +17,10 @@ CHUNKS_PATH = Path(
 
 EMBEDDINGS_PATH = Path(
     "data/index/embeddings.npy"
+)
+
+INDEX_INFO_PATH = Path(
+    "data/index/index_info.json"
 )
 
 EMBEDDING_MODEL = (
@@ -71,6 +76,53 @@ def embed_query(
     )
 
 
+def check_index(
+    chunks: list[dict],
+    embeddings: np.ndarray,
+    info: dict,
+    chunks_sha256: str,
+) -> None:
+    """
+    Refuse an index that was not built from the current chunks.
+
+    Equal row counts are not enough. Re-chunking a newer filing can give the
+    same count while every vector points at different text.
+    """
+
+    problems = []
+
+    if len(chunks) != len(embeddings):
+        problems.append("chunk and embedding counts differ")
+
+    if info.get("chunks_sha256") != chunks_sha256:
+        problems.append("chunks.jsonl changed after the index was built")
+
+    if info.get("embedding_model") != EMBEDDING_MODEL:
+        problems.append("index was built with another embedding model")
+
+    if len({c["chunk_id"] for c in chunks}) != len(chunks):
+        problems.append("duplicate chunk IDs")
+
+    missing = [
+        c["chunk_id"]
+        for c in chunks
+        if not (c.get("accession_number") and c.get("period_end"))
+    ]
+
+    if missing:
+        problems.append(
+            f"{len(missing)} chunks have no accession number or period end"
+        )
+
+    if problems:
+        raise ValueError(
+            "RAG index is not usable: "
+            + "; ".join(problems)
+            + ". Run download_filings.py, rag/prepare_documents.py "
+            "and rag/build_embeddings.py again."
+        )
+
+
 def allowed_indices(
     chunks: list[dict],
     ticker: str,
@@ -124,10 +176,12 @@ def search_chunks(
         EMBEDDINGS_PATH
     )
 
-    if len(chunks) != len(embeddings):
-        raise ValueError(
-            "Number of chunks and embeddings do not match."
-        )
+    check_index(
+        chunks,
+        embeddings,
+        json.loads(INDEX_INFO_PATH.read_text(encoding="utf-8")),
+        hashlib.sha256(CHUNKS_PATH.read_bytes()).hexdigest(),
+    )
 
     indices = allowed_indices(
         chunks,

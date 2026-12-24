@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mcp.server import MCPServer
 
-from verification.compare import MISMATCH, identities
+from verification.compare import EMPTY, MAPPING, MATCH, MISMATCH, ROUNDED, UNVERIFIABLE, identities
 from verification.facts import FactStore, NotAvailable
 from verification.pipeline import SNAPSHOTS, verify
 
@@ -56,10 +56,20 @@ def get_dart_fact(company: str, metric: str, period: str, scope: str = "CFS") ->
                  "filed": f.filed, "rcept_no": f.rcept_no, "page": f.printed_page, "url": f.url})
 
 
+def count_by_status(results) -> dict[str, int]:
+    n = {s: sum(r.status == s for r in results) for s in (MATCH, ROUNDED, MISMATCH, UNVERIFIABLE, EMPTY, MAPPING)}
+    return {"targets": len(results), "compared": n[MATCH] + n[ROUNDED] + n[MISMATCH], "matched": n[MATCH],
+            "matched_within_rounding": n[ROUNDED], "mismatched": n[MISMATCH], "unverifiable": n[UNVERIFIABLE],
+            "empty_in_model": n[EMPTY], "mapping_check_needed": n[MAPPING]}
+
+
 @mcp.tool()
 def list_model_mismatches(company: str) -> str:
     """
-    List model input cells that differ from the filing, and filing tables that do not add up.
+    Summarize how a financial model compares with the filings: counts by status, the cells
+    that differ, and filing tables that do not add up. `compared` is the number of cells
+    actually checked against a filing. `unverifiable` cells were not checked.
+    A mismatch is a difference, not proof of an input error.
 
     Args:
         company: 비츠로셀 or 디와이파워.
@@ -70,7 +80,7 @@ def list_model_mismatches(company: str) -> str:
     except KeyError:
         return dump({"error": "확인 불가", "reason": f"'{company}' 모델이 자료에 없음"})
     return dump({
-        "cells_checked": len(results),
+        "counts": count_by_status(results),
         "mismatches": [{"cell": f"{r.target.sheet}!{r.target.cell}", "item": r.target.item, "period": r.target.period,
                         "model_krw": r.model_won, "filing_krw": r.filing_won, "difference_krw": r.diff,
                         "diagnosis": r.diagnosis, "rcept_no": [f.rcept_no for f in r.facts]}

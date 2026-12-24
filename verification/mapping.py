@@ -97,6 +97,7 @@ NOTE_ACCOUNTS: dict[str, str] = {
     "지급수수료": "note_Fees",
     "수출제비용": "note_ExportCost",
     "판매보증충당금전입": "note_Warranty", "판매보증충당부채전입액": "note_Warranty",
+    "기타": "note_Other", "성격별기타비용": "note_Other",
     "합계": "note_Total", "성격별비용합계": "note_Total",
 }
 

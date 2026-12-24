@@ -90,15 +90,18 @@ def vitzrocell() -> list[Target]:
         {"D": ("sep_2026", "2026-09-30"), "E": ("dec_2025", "2025-12-31")}, WON, header_row=42)
     cost_cols = {"D": ("fy2024", "FY2024"), "E": ("fy2025", "FY2025"), "F": ("m9_2025", "2025Q3YTD"),
                  "G": ("m9_2026", "2026Q3YTD"), "H": ("q3_2025", "2025Q3"), "I": ("q3_2026", "2026Q3")}
-    rest = ((1, "note_Total"),) + tuple((-1, a, "optional") if a == "note_Welfare" else (-1, a) for a in NC)
+    # 연간 주석에는 '기타' 한 줄이 없어 합계에서 이름 있는 항목을 뺀다. 분기 주석은 인쇄된 '기타'와 바로 비교한다.
+    rest = ((1, "note_Total"),) + tuple((-1, a) for a in NC)
     out += _grid(co, wb, {
         75: ("상품원가", NC[0], 1), 76: ("원재료와 저장품 사용", NC[1], 1), 77: ("제품과 재공품 변동", NC[2], 1),
         78: ("종업원급여", NC[3], 1), 80: ("외주가공비", NC[5], 1), 81: ("전력비", NC[6], 1),
         82: ("감가상각비", NC[7], 1), 83: ("무형자산상각비", NC[8], 1), 84: ("지급수수료", NC[9], 1),
-        85: ("수출제비용", NC[10], 1), 86: ("기타", rest, 1),
+        85: ("수출제비용", NC[10], 1),
         87: ("합계 (매출원가와 판매비와관리비)", "note_Total", 1)}, cost_cols, THOUSAND, header_row=74)
     out += _grid(co, wb, {79: ("복리후생비 (분기는 기타에 포함)", "note_Welfare", 1)},
                  {k: cost_cols[k] for k in "DE"}, THOUSAND, header_row=74)
+    out += _grid(co, wb, {86: ("기타", rest, 1)}, {k: cost_cols[k] for k in "DE"}, THOUSAND, header_row=74)
+    out += _grid(co, wb, {86: ("기타", "note_Other", 1)}, {k: cost_cols[k] for k in "FGHI"}, THOUSAND, header_row=74)
     # 분기 손익 (백만원). 4분기는 공시되지 않으므로 연간에서 1~9월 누적을 뺀다.
     flows = {"C": ("매출액", "revenue", REV), "D": ("매출원가", "cogs", COGS),
              "E": ("영업이익", "operating_income", OP), "F": ("당기순이익", "net_income", NI)}
@@ -149,7 +152,7 @@ def dypower() -> list[Target]:
     out += _grid(co, wb, {
         41: ("재료비", ((1, named[0]), (1, named[1])), 1), 42: ("급여", named[2], 1), 43: ("소모품비", named[3], 1),
         44: ("외주가공비", named[4], 1), 45: ("운반보관비", named[5], 1), 46: ("지급수수료", named[6], 1),
-        47: ("판매보증", named[7], 1), 48: ("기타", [(1, "note_Total")] + [(-1, a) for a in named], 1),
+        47: ("판매보증", named[7], 1), 48: ("기타", "note_Other", 1),
         49: ("상각비", [(1, a) for a in DEP3], 1)}, cost, THOUSAND, header_row=40, label_col="B")
     bs = {c: (h, f"{h}-12-31") for c, (h, _) in fy.items()} | {"H": ("2026.9", "2026-09-30")}
     rows = {

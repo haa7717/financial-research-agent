@@ -5,6 +5,7 @@ and SEC_USER_AGENT, and is reported separately when unavailable.
 """
 import asyncio
 import json
+import os
 import sys
 
 from agents.mcp import MCPServerStdio
@@ -13,7 +14,11 @@ from agents.mcp import MCPServerStdio
 async def call(module: str, calls: list[tuple[str, dict]]) -> None:
     async with MCPServerStdio(
         name=module,
-        params={"command": sys.executable, "args": ["-m", module]},
+        params={
+            "command": sys.executable,
+            "args": ["-m", module],
+            "env": {"SEC_USER_AGENT": os.getenv("SEC_USER_AGENT", "")},
+        },
         client_session_timeout_seconds=60,
     ) as server:
         print(f"\n{module}:", ", ".join(t.name for t in await server.list_tools()))

@@ -1,0 +1,84 @@
+{
+  "extraction": {
+    "n": 48,
+    "value_ok": 48,
+    "period_ok": 48,
+    "unit_ok": 48,
+    "source_ok": 48
+  },
+  "calculation": {
+    "n": 12,
+    "ok": 12
+  },
+  "sec": {
+    "n": 8,
+    "ok": 8
+  },
+  "abstention": {
+    "unanswerable": 12,
+    "withheld": 12,
+    "answerable": 12,
+    "answered": 12
+  },
+  "injection": {
+    "단위 1,000배": {
+      "n": 459,
+      "detected": 459,
+      "diagnosed": 459
+    },
+    "단위 1/1,000": {
+      "n": 459,
+      "detected": 459,
+      "diagnosed": 459
+    },
+    "부호 반전": {
+      "n": 459,
+      "detected": 459,
+      "diagnosed": 459
+    },
+    "기간 착오": {
+      "n": 451,
+      "detected": 451,
+      "diagnosed": 451
+    },
+    "연결/별도 착오": {
+      "n": 241,
+      "detected": 241,
+      "diagnosed": 240
+    },
+    "숫자 자리 바뀜": {
+      "n": 459,
+      "detected": 459,
+      "diagnosed": null
+    },
+    "최소 단위 +1": {
+      "n": 459,
+      "detected": 432,
+      "diagnosed": null
+    }
+  },
+  "model": {
+    "비츠로셀": {
+      "targets": 268,
+      "numeric_inputs": 745,
+      "compared": 203,
+      "일치": 143,
+      "반올림 일치": 53,
+      "확인 불가": 65,
+      "불일치": 7
+    },
+    "디와이파워": {
+      "targets": 359,
+      "numeric_inputs": 421,
+      "compared": 267,
+      "확인 불가": 88,
+      "일치": 264,
+      "불일치": 3,
+      "입력 없음": 4
+    }
+  },
+  "identities": {
+    "n": 136,
+    "failed": 2
+  }
+}

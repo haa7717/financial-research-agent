@@ -519,30 +519,6 @@
 "value": 1031501,
 "moved": []
 },
-"Raw_Data!D86": {
-"value": 12462375,
-"moved": []
-},
-"Raw_Data!E86": {
-"value": 14158214,
-"moved": []
-},
-"Raw_Data!F86": {
-"value": 14527515,
-"moved": []
-},
-"Raw_Data!G86": {
-"value": 16128327,
-"moved": []
-},
-"Raw_Data!H86": {
-"value": 6022739,
-"moved": []
-},
-"Raw_Data!I86": {
-"value": 5289427,
-"moved": []
-},
 "Raw_Data!D87": {
 "value": 158868725,
 "moved": []
@@ -573,6 +549,30 @@
 },
 "Raw_Data!E79": {
 "value": 5483362,
+"moved": []
+},
+"Raw_Data!D86": {
+"value": 12462375,
+"moved": []
+},
+"Raw_Data!E86": {
+"value": 14158214,
+"moved": []
+},
+"Raw_Data!F86": {
+"value": 14527515,
+"moved": []
+},
+"Raw_Data!G86": {
+"value": 16128327,
+"moved": []
+},
+"Raw_Data!H86": {
+"value": 6022739,
+"moved": []
+},
+"Raw_Data!I86": {
+"value": 5289427,
 "moved": []
 },
 "Raw_Data!C163": {

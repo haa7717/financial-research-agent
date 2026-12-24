@@ -1,0 +1,47 @@
+{
+  "filings": [
+    {
+      "company": "비츠로셀",
+      "report": "2026년 3분기 분기보고서",
+      "rcept_no": "20261112000289",
+      "file": "vitzrocell_2026q3.pdf",
+      "sha256": "482666d5ce39e258fc22156bd40b32f519c2169ce55defd808c13bbe53c0b5cb"
+    },
+    {
+      "company": "비츠로셀",
+      "report": "2025년 사업보고서",
+      "rcept_no": "20260317000858",
+      "file": "vitzrocell_fy2025.pdf",
+      "sha256": "d0cf310a0b095a82acb934b1368354e8a28b49e718165152804b7c7bf0511b98"
+    },
+    {
+      "company": "디와이파워",
+      "report": "2026년 3분기 분기보고서",
+      "rcept_no": "20261112000504",
+      "file": "dypower_2026q3.pdf",
+      "sha256": "5a5f2aff0ef0cd51fe0b40e21860afb67d80eac27f1bf202433a9222f0d9c4e3"
+    },
+    {
+      "company": "디와이파워",
+      "report": "2025년 사업보고서",
+      "rcept_no": "20260316001465",
+      "file": "dypower_fy2025.pdf",
+      "sha256": "93094873b23f40e819dc9bca6fbb1d4d5f1c641f603c6f1badae6bb18cd619b1"
+    }
+  ],
+  "models": {
+    "비츠로셀": {
+      "file": "Vitzrocell_Financial_Model.xlsx",
+      "sha256": "21f6f80772cb680ec8a5a24574de903b39ac97b353368764e61383c27fa2da8b"
+    },
+    "디와이파워": {
+      "file": "LBO_Financial_Model.xlsx",
+      "sha256": "e9429517d6bfe118e425fdb14ee30df04959b5639c799950b7c695743c443c62"
+    }
+  },
+  "snapshots": {
+    "dart_facts.json": "76b84b58addaaafd06161eda58ad97d5013457aada7e41dc1fdd7417a2177494",
+    "model_디와이파워.json": "aaa42ae4e283e3c51cc730269a120ab1329b53fcf0e746113e5e04d7c4c057e4",
+    "model_비츠로셀.json": "6a78624cc712d9017cbb017a7872d2403a342d3ff6b25e749da79766d5c33cad"
+  }
+}

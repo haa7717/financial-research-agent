@@ -5,6 +5,7 @@ python -m verification.pipeline verify    스냅샷으로 대조한다 (원본 �
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -18,6 +19,31 @@ from .targets import ALL
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOTS = ROOT / "data" / "snapshots"
 PRIVATE = ROOT / "data" / "private"
+
+
+def content_hash(path: Path) -> str:
+    """줄바꿈과 공백에 영향받지 않도록 JSON 내용으로 계산한 해시."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_manifest(metas) -> None:
+    """스냅샷이 어떤 원본에서 나왔는지 기록한다. 원본 PDF와 모델은 해시만 남긴다."""
+    models = {co: PRIVATE / "models" / build()[0].workbook for co, build in ALL.items()}
+    path = SNAPSHOTS / "manifest.json"
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    manifest = {
+        "filings": [{"company": m.company, "report": m.report, "rcept_no": m.rcept_no, "file": m.file,
+                     "sha256": file_hash(PRIVATE / "filings" / m.file)} for m in metas],
+        "models": {co: {"file": p.name, "sha256": file_hash(p)} if p.exists() else old.get("models", {}).get(co)
+                   for co, p in models.items()},
+        "snapshots": {p.name: content_hash(p) for p in sorted(SNAPSHOTS.glob("*.json")) if p.name != "manifest.json"},
+    }
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def load_store() -> FactStore:
@@ -42,6 +68,7 @@ def extract_all() -> None:
         cells = model_reader.read_cells(path, targets)
         cells["_inputs"] = {"value": model_reader.count_inputs(path), "moved": []}
         model_reader.save(SNAPSHOTS / f"model_{company}.json", cells)
+    write_manifest(metas)
 
 
 def verify(company: str, store: FactStore | None = None) -> list[Result]:

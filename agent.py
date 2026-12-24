@@ -1,9 +1,11 @@
 import asyncio
+import os
 import sys
 
 from dotenv import load_dotenv
 from agents import Agent, Runner
 from agents.mcp import MCPServerStdio
+from agents.models.default_models import get_default_model
 
 from rag.agent_tools import (
     search_filing_context,
@@ -31,8 +33,9 @@ AGENT_INSTRUCTIONS = (
     "and list_model_mismatches for questions about the financial models. "
     "State whether a figure is consolidated (CFS) or separate (OFS), and whether "
     "it covers three months, year to date or a full year. "
-    "Report mismatches as they are. Do not decide which side is right and do not "
-    "suggest that the model was changed. "
+    "Report mismatches as they are. A mismatch is a difference, not proof of an input "
+    "error. Do not call unverifiable cells checked, and do not suggest that the model "
+    "was changed. "
 
     "Use calculate_growth for percentage growth and calculate_operating_margin "
     "for operating margin. Both inputs must share the same scope and period type. "
@@ -54,87 +57,52 @@ def stdio_server(name: str, module: str) -> MCPServerStdio:
         params={
             "command": sys.executable,
             "args": ["-m", module],
+            # MCP servers do not inherit the parent environment.
+            # Pass the SEC contact only, never the model API key.
+            "env": {
+                "SEC_USER_AGENT": os.getenv("SEC_USER_AGENT", ""),
+            },
         },
+        client_session_timeout_seconds=60,
         cache_tools_list=True,
     )
 
 
-async def main():
+def build_agent(mcp_servers: list[MCPServerStdio]) -> Agent:
+    """FRA_MODEL selects the model. Without it the SDK default is used."""
 
-    question = (
-        " ".join(
-            sys.argv[1:]
-        )
-        if len(sys.argv) > 1
-        else (
-            "Using structured SEC data, what are Microsoft's "
-            "latest two annual revenue figures and what is "
-            "the growth rate?"
-        )
+    return Agent(
+        name="Financial Research Agent",
+        instructions=AGENT_INSTRUCTIONS,
+        model=os.getenv("FRA_MODEL") or get_default_model(),
+        tools=[
+            search_filing_context,
+            calculate_growth,
+            calculate_operating_margin,
+        ],
+        mcp_servers=mcp_servers,
+    )
+
+
+async def main():
+    question = " ".join(sys.argv[1:]) or (
+        "Using structured SEC data, what are Microsoft's latest two "
+        "annual revenue figures and what is the growth rate?"
     )
 
     async with (
         stdio_server("SEC Financial Data MCP", "mcp_server.server") as sec_mcp,
         stdio_server("DART Verification MCP", "mcp_server.dart_server") as dart_mcp,
     ):
-        mcp_tools = (
-            await sec_mcp.list_tools()
-            + await dart_mcp.list_tools()
-        )
+        agent = build_agent([sec_mcp, dart_mcp])
 
-        print()
-        print(
-            "Connected MCP tools:"
-        )
+        print("Model:", agent.model)
+        print("Question:", question)
 
-        for tool in mcp_tools:
-            print(
-                "-",
-                tool.name,
-            )
+        result = await Runner.run(agent, question)
 
-        financial_research_agent = Agent(
-            name="Financial Research Agent",
-
-            instructions=(
-                AGENT_INSTRUCTIONS
-            ),
-
-            tools=[
-                search_filing_context,
-                calculate_growth,
-                calculate_operating_margin,
-            ],
-
-            mcp_servers=[
-                sec_mcp,
-                dart_mcp,
-            ],
-        )
-
-        print()
-        print("Question:")
-        print(question)
-
-        print()
-        print(
-            "Running Financial Research Agent..."
-        )
-
-        result = await Runner.run(
-            financial_research_agent,
-            question,
-        )
-
-        print()
-        print("=" * 80)
-        print("FINAL ANSWER")
-        print("=" * 80)
-        print()
-
-        print(
-            result.final_output
-        )
+        print("\nFINAL ANSWER\n")
+        print(result.final_output)
 
 
 if __name__ == "__main__":

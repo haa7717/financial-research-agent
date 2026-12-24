@@ -17,7 +17,9 @@ from .facts import (ANNUAL, CONSOLIDATED, INSTANT, QUARTER, SEPARATE, YTD, Fact,
 from .mapping import NOTE_ACCOUNTS, account_for, clean_label
 
 UNITS = {"원": 1, "천원": 1_000, "백만원": 1_000_000, "억원": 100_000_000}
-NUMBER = re.compile(r"^\(?-?\d{1,3}(?:,\d{3})*\)?$|^-$")
+NUMBER = re.compile(r"^(?:-?\d{1,3}(?:,\d{3})*|\(\d{1,3}(?:,\d{3})*\)|-)$")
+# 칸이 좁아 숫자가 두 줄로 나뉜 조각. 예: '(12,446,25' 다음 줄에 '7)'
+BROKEN = re.compile(r"\d,\d")
 STATEMENT = re.compile(r"^([24])-\d\.\s*(?:연결\s*)?(재무상태표|포괄손익계산서|손익계산서|자본변동표|현금흐름표)$")
 STATEMENT_CODE = {"재무상태표": "BS", "포괄손익계산서": "IS", "손익계산서": "IS",
                   "현금흐름표": "CF", "자본변동표": "SCE"}
@@ -92,6 +94,37 @@ def split_row(line: Line) -> tuple[str, list[dict]]:
 def column_edges(rows: list[list[dict]], n: int) -> list[float]:
     full = [r for r in rows if len(r) == n]
     return [median(r[i]["x1"] for r in full) for i in range(n)] if full else []
+
+
+def drop_broken(rows: list[tuple]) -> list[tuple]:
+    """숫자가 줄바꿈으로 나뉜 행은 이어 붙이지 않고 버린다. (계정명, 숫자, ...) 형태를 받는다.
+
+    앞 조각('135,979,19')이 있는 줄 다음에는 같은 행의 나머지 값과 뒤 조각('1', '7)')이 이어진다.
+    """
+    bad: set[int] = set()
+    for k, r in enumerate(rows):
+        if BROKEN.search(r[0]):
+            bad |= {k, k + 1}
+            tail = rows[k + 2][1] if k + 2 < len(rows) else []
+            if tail and all(len(w["text"].strip("()-")) < 3 for w in tail):
+                bad.add(k + 2)
+        elif re.search(r"(?:^|\s)\d+\)$", r[0]):
+            bad |= {k - 1, k}
+    return [r for k, r in enumerate(rows) if k not in bad]
+
+
+def blank_columns(label_words: list[dict], numbers: list[dict], edges: list[float], tol: float = 12) -> list[int]:
+    """값이 없는 열 가운데 공란으로 확정할 수 있는 열.
+
+    모든 숫자가 열에 배정됐고, 계정명 쪽에 해석하지 못한 숫자가 없으며, 그 열 자리에 다른 글자가 없어야 한다.
+    """
+    if not numbers or not edges or len(numbers) >= len(edges):
+        return []
+    filled = assign(numbers, edges, tol)
+    if len(filled) != len(numbers) or any(re.search(r"\d,\d", w["text"]) for w in label_words):
+        return []
+    return [i for i in range(len(edges)) if i not in filled
+            and not any(abs(w["x1"] - edges[i]) <= tol for w in label_words)]
 
 
 def assign(numbers: list[dict], edges: list[float], tol: float = 12) -> dict[int, str]:
@@ -183,6 +216,8 @@ def extract(pdf_path: Path, meta: FilingMeta) -> list[Fact]:
             if m := INSTANT_HEADER.match(text):
                 current.periods.append((None, iso(*m.groups())))
             elif m := DURATION_HEADER.match(text):
+                if m.group(2) + m.group(3) != "0101":
+                    raise ValueError(f"{meta.rcept_no}: 1월 1일에 시작하지 않는 회계기간은 지원하지 않음")
                 current.periods.append((iso(*m.groups()[:3]), iso(*m.groups()[3:])))
             elif (m := UNIT.search(text)) and current.unit is None:
                 current.unit = m.group(1)
@@ -191,7 +226,7 @@ def extract(pdf_path: Path, meta: FilingMeta) -> list[Fact]:
             else:
                 label, numbers = split_row(line)
                 if label or numbers:
-                    current.rows.append((label, numbers, page_no, printed))
+                    current.rows.append((label, numbers, page_no, printed, line.words[:len(line.words) - len(numbers)]))
 
     facts = [f for t in tables if t.statement != "SCE" for f in _table_facts(t, meta)]
     return facts + _note_facts(note_rows, meta)
@@ -203,10 +238,11 @@ def _table_facts(table: _Table, meta: FilingMeta) -> list[Fact]:
     cols = table.columns()
     edges = column_edges([r[1] for r in table.rows], len(cols))
     factor, group, facts = UNITS[table.unit], "", []
-    for k, (label, numbers, page_no, printed) in enumerate(table.rows):
+    rows = drop_broken(table.rows)
+    for k, (label, numbers, page_no, printed, label_words) in enumerate(rows):
         if numbers and not label:        # 계정명이 두 줄로 나뉘고 숫자가 가운데 줄에 있는 경우
-            before = table.rows[k - 1] if k else ("", [1], 0, 0)
-            after = table.rows[k + 1] if k + 1 < len(table.rows) else ("", [1], 0, 0)
+            before = rows[k - 1] if k else ("", [1])
+            after = rows[k + 1] if k + 1 < len(rows) else ("", [1])
             label = ("" if before[1] else before[0]) + ("" if after[1] else after[0])
         clean = clean_label(label)
         if clean in GROUPS:
@@ -221,11 +257,15 @@ def _table_facts(table: _Table, meta: FilingMeta) -> list[Fact]:
             facts.append(Fact(meta.company, code, clean, group, table.statement, table.scope, ptype,
                               start, end, parse_number(token) * factor, token, table.unit,
                               meta.rcept_no, meta.filed, page_no, printed))
+        for i in blank_columns(label_words, numbers, edges):
+            ptype, start, end = cols[i]
+            facts.append(Fact(meta.company, code, clean, group, table.statement, table.scope, ptype,
+                              start, end, 0, "", table.unit, meta.rcept_no, meta.filed, page_no, printed))
     return facts
 
 
 def _note_facts(rows, meta: FilingMeta) -> list[Fact]:
-    """분기보고서는 4열(당기 3개월, 누적, 전기 3개월, 누적), 사업보고서는 당기와 전기 표가 따로 있다."""
+    """주석에서는 빈 칸을 공란으로 확정하지 않는다. 분기보고서는 4열(당기 3개월, 누적, 전기 3개월, 누적), 사업보고서는 당기와 전기 표가 따로 있다."""
     if not rows:
         return []
     unit = next((m.group(1) for t, *_ in rows if (m := UNIT.search(t))), None)
@@ -233,7 +273,10 @@ def _note_facts(rows, meta: FilingMeta) -> list[Fact]:
         raise ValueError(f"{meta.rcept_no} 비용의 성격별 분류: 단위를 찾지 못함")
     end, prior_end = meta.period_end, f"{int(meta.period_end[:4]) - 1}{meta.period_end[4:]}"
     interim = any("3개월" in t for t, *_ in rows)
-    parsed = [(split_row(l), p, pp) for _, l, p, pp in rows]
+    split = [(*split_row(l), t, p, pp) for t, l, p, pp in rows]
+    kept = drop_broken(split)
+    rows = [(t, None, p, pp) for *_, t, p, pp in kept]
+    parsed = [((label, numbers), p, pp) for label, numbers, _, p, pp in kept]
     n = 4 if interim else 1
     edges = column_edges([x[0][1] for x in parsed], n)
     out, year_end, pending = [], end, ""
