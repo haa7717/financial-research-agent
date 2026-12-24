@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 
 CHUNKS_PATH = Path(
@@ -10,6 +11,12 @@ CHUNKS_PATH = Path(
 
 EMBEDDINGS_PATH = Path(
     "data/index/embeddings.npy"
+)
+
+
+pytestmark = pytest.mark.skipif(
+    not (CHUNKS_PATH.exists() and EMBEDDINGS_PATH.exists()),
+    reason="RAG index not built. Requires SEC download and an OpenAI key.",
 )
 
 

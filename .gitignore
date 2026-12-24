@@ -21,3 +21,6 @@ data/index/
 .vscode/
 .DS_Store
 Thumbs.db
+# 공시 PDF와 재무모델 원본, 비공개 자료
+data/private/
+*Review*Notes*

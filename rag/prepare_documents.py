@@ -92,7 +92,16 @@ def parse_file_metadata(html_path: Path) -> dict:
             f"Unexpected filename format: {html_path.name}"
         )
 
-    return match.groupdict()
+    metadata = match.groupdict()
+
+    sidecar = html_path.with_suffix(".json")
+
+    if sidecar.exists():
+        metadata.update(
+            json.loads(sidecar.read_text(encoding="utf-8"))
+        )
+
+    return metadata
 
 
 def chunk_text(
@@ -199,6 +208,9 @@ def prepare_documents():
                 "ticker": metadata["ticker"],
                 "form": metadata["form"],
                 "filing_date": metadata["filing_date"],
+                "period_end": metadata.get("period_end"),
+                "accession_number": metadata.get("accession_number"),
+                "source_url": metadata.get("source_url"),
                 "source_file": html_path.name,
                 "chunk_index": index,
                 "text": chunk,

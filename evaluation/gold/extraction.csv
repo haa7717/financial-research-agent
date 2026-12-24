@@ -1,0 +1,49 @@
+id,company,rcept_no,printed_page,statement,label_in_filing,account,scope,period,printed_value,printed_unit,value_won
+V01,비츠로셀,20261112000289,37,IS,매출액,ifrs-full_Revenue,CFS,2026Q3,"70,328,708,478",원,70328708478
+V02,비츠로셀,20261112000289,37,IS,매출액,ifrs-full_Revenue,CFS,2026Q3YTD,"214,765,671,479",원,214765671479
+V03,비츠로셀,20261112000289,37,IS,매출액,ifrs-full_Revenue,CFS,2025Q3YTD,"165,800,857,994",원,165800857994
+V04,비츠로셀,20261112000289,37,IS,영업이익,dart_OperatingIncomeLoss,CFS,2026Q3,"21,066,797,595",원,21066797595
+V05,비츠로셀,20261112000289,37,IS,영업외수익(비용),x_NonOperatingNet,CFS,2026Q3,"(13,848,107,729)",원,-13848107729
+V06,비츠로셀,20261112000289,37,IS,당기순이익,ifrs-full_ProfitLoss,CFS,2025Q3,"15,819,417,196",원,15819417196
+V07,비츠로셀,20261112000289,37,BS,자본총계,ifrs-full_Equity,CFS,2026-09-30,"358,897,227,042",원,358897227042
+V08,비츠로셀,20261112000289,37,BS,이익잉여금,ifrs-full_RetainedEarnings,CFS,2025-12-31,"284,710,382,330",원,284710382330
+V09,비츠로셀,20261112000289,38,CF,영업활동현금흐름,ifrs-full_CashFlowsFromUsedInOperatingActivities,CFS,2026Q3YTD,"31,981,951,204",원,31981951204
+V10,비츠로셀,20261112000289,38,CF,유형자산의 취득,ifrs-full_PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,CFS,2026Q3YTD,"(8,593,768,372)",원,-8593768372
+V11,비츠로셀,20261112000289,38,CF,법인세의 납부,ifrs-full_IncomeTaxesPaidRefundClassifiedAsOperatingActivities,CFS,2025Q3YTD,"(12,330,054,585)",원,-12330054585
+V12,비츠로셀,20261112000289,59,NOTE,원재료와 저장품 사용,note_RawMaterials,CFS,2026Q3YTD,"78,175,522",천원,78175522000
+V13,비츠로셀,20261112000289,59,NOTE,제품과 재공품 변동,note_InventoryChange,CFS,2025Q3,"(4,664,391)",천원,-4664391000
+V14,비츠로셀,20261112000289,59,NOTE,합계(*1),note_Total,CFS,2026Q3,"49,261,911",천원,49261911000
+V15,비츠로셀,20260317000858,52,BS,장기금융상품,x_LongTermFinancialInstruments,CFS,2024-12-31,"11,716,789,317",원,11716789317
+V16,비츠로셀,20260317000858,52,BS,관계기업투자,ifrs-full_InvestmentAccountedForUsingEquityMethod,CFS,2023-12-31,"427,100,856",원,427100856
+V17,비츠로셀,20260317000858,52,BS,매출채권 및 기타채권,x_TradeAndOtherReceivablesCurrent,CFS,2025-12-31,"48,968,943,769",원,48968943769
+V18,비츠로셀,20260317000858,52,BS,전환사채,x_ConvertibleBonds,CFS,2023-12-31,"3,947,800,136",원,3947800136
+V19,비츠로셀,20260317000858,53,IS,매출총이익,ifrs-full_GrossProfit,CFS,FY2025,"91,232,597,962",원,91232597962
+V20,비츠로셀,20260317000858,53,IS,매출원가,ifrs-full_CostOfSales,CFS,FY2025,"151,849,943,173",원,151849943173
+V21,비츠로셀,20260317000858,53,IS,매출총이익,ifrs-full_GrossProfit,CFS,FY2023,"52,003,595,679",원,52003595679
+V22,비츠로셀,20260317000858,53,BS,부채총계,ifrs-full_Liabilities,CFS,2024-12-31,"34,838,584,936",원,34838584936
+V23,비츠로셀,20260317000858,55,CF,유형자산의 취득,ifrs-full_PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,CFS,FY2024,"(4,071,951,759)",원,-4071951759
+V24,비츠로셀,20260317000858,55,CF,배당금의 지급,ifrs-full_DividendsPaidClassifiedAsFinancingActivities,CFS,FY2023,"(4,235,910,400)",원,-4235910400
+D01,디와이파워,20261112000504,27,IS,수익,ifrs-full_Revenue,CFS,2026Q3,"104,318,008,299",원,104318008299
+D02,디와이파워,20261112000504,27,IS,수익,ifrs-full_Revenue,CFS,2025Q3YTD,"296,433,907,844",원,296433907844
+D03,디와이파워,20261112000504,27,IS,영업이익(손실),dart_OperatingIncomeLoss,CFS,2026Q3YTD,"29,493,417,899",원,29493417899
+D04,디와이파워,20261112000504,27,IS,법인세비용차감전순이익(손실),ifrs-full_ProfitLossBeforeTax,CFS,2026Q3,"(549,868,001)",원,-549868001
+D05,디와이파워,20261112000504,27,IS,법인세비용(수익),ifrs-full_IncomeTaxExpenseContinuingOperations,CFS,2026Q3,"(973,895,042)",원,-973895042
+D06,디와이파워,20261112000504,26,BS,자산총계,ifrs-full_Assets,CFS,2026-09-30,"395,568,047,566",원,395568047566
+D07,디와이파워,20261112000504,27,BS,부채총계,ifrs-full_Liabilities,CFS,2026-09-30,"100,265,197,689",원,100265197689
+D08,디와이파워,20261112000504,27,BS,자본과부채총계,ifrs-full_EquityAndLiabilities,CFS,2026-09-30,"422,344,139,846",원,422344139846
+D09,디와이파워,20261112000504,27,BS,비유동 순확정급여부채,x_NetDefinedBenefitLiability,CFS,2026-09-30,"27,474,920,117",원,27474920117
+D10,디와이파워,20261112000504,26,BS,최초인식시점 또는 그 이후에 지정된 비유동 당기손익인식금융자산,x_FVTPLDesignatedNonCurrent,CFS,2025-12-31,"1,800,000",원,1800000
+D11,디와이파워,20261112000504,26,BS,기타 비유동 금융자산,x_OtherNonCurrentFinancialAssets,CFS,2026-09-30,"21,335,947,260",원,21335947260
+D12,디와이파워,20261112000504,29,CF,투자활동으로 분류된 유형자산의 취득,ifrs-full_PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,CFS,2026Q3YTD,"(4,201,100,511)",원,-4201100511
+D13,디와이파워,20261112000504,29,CF,영업활동현금흐름,ifrs-full_CashFlowsFromUsedInOperatingActivities,CFS,2025Q3YTD,"12,780,721,788",원,12780721788
+D14,디와이파워,20261112000504,41,NOTE,원재료와 상품의 매입액,note_RawMaterials,CFS,2026Q3YTD,"190,481,507",천원,190481507000
+D15,디와이파워,20261112000504,41,NOTE,재고자산의 변동,note_InventoryChange,CFS,2026Q3YTD,"(1,812,271)",천원,-1812271000
+D16,디와이파워,20261112000504,41,NOTE,유형자산감가상각비,note_DepreciationPPE,CFS,2025Q3,"2,839,954",천원,2839954000
+D17,디와이파워,20261112000504,50,IS,수익,ifrs-full_Revenue,OFS,2026Q3YTD,"194,891,921,410",원,194891921410
+D18,디와이파워,20261112000504,50,IS,영업이익(손실),dart_OperatingIncomeLoss,OFS,2026Q3,"2,937,524,632",원,2937524632
+D19,디와이파워,20261112000504,50,BS,자본총계,ifrs-full_Equity,OFS,2026-09-30,"294,371,358,263",원,294371358263
+D20,디와이파워,20261112000504,50,BS,부채총계,ifrs-full_Liabilities,OFS,2025-12-31,"29,854,000,771",원,29854000771
+D21,디와이파워,20260316001465,29,IS,수익(매출액),ifrs-full_Revenue,CFS,FY2023,"430,034,675,907",원,430034675907
+D22,디와이파워,20260316001465,29,IS,당기순이익(손실),ifrs-full_ProfitLoss,CFS,FY2024,"21,927,550,477",원,21927550477
+D23,디와이파워,20260316001465,29,BS,비유동 순확정급여부채,x_NetDefinedBenefitLiability,CFS,2024-12-31,"96,016,602",원,96016602
+D24,디와이파워,20260316001465,29,BS,자본총계,ifrs-full_Equity,CFS,2023-12-31,"263,890,902,928",원,263890902928

@@ -1,5 +1,4 @@
 import json
-from datetime import date
 
 import requests
 from dotenv import load_dotenv
@@ -11,6 +10,10 @@ from sec_client import (
     get_company_submissions,
     get_recent_filings as _get_recent_filings,
 )
+from mcp_server.xbrl import (
+    METRIC_TO_CONCEPTS,
+    select_observations,
+)
 
 
 load_dotenv()
@@ -19,84 +22,6 @@ load_dotenv()
 mcp = MCPServer(
     "sec-financial-data"
 )
-
-
-METRIC_TO_CONCEPT = {
-    "revenue": "RevenueFromContractWithCustomerExcludingAssessedTax",
-    "operating_income": "OperatingIncomeLoss",
-    "net_income": "NetIncomeLoss",
-    "operating_cash_flow": "NetCashProvidedByUsedInOperatingActivities",
-    "assets": "Assets",
-}
-
-
-def get_duration_days(
-    observation: dict,
-) -> int | None:
-    """
-    Return the number of days covered by a duration XBRL fact.
-
-    Instant facts such as assets do not have a start date,
-    so they return None.
-    """
-
-    start = observation.get("start")
-    end = observation.get("end")
-
-    if not start or not end:
-        return None
-
-    start_date = date.fromisoformat(start)
-    end_date = date.fromisoformat(end)
-
-    return (
-        end_date - start_date
-    ).days
-
-
-def matches_requested_period(
-    observation: dict,
-    metric: str,
-    form: str,
-) -> bool:
-    """
-    Check whether an SEC XBRL observation matches
-    the requested annual or single-quarter period.
-    """
-
-    if observation.get("form") != form:
-        return False
-
-    # Assets are balance-sheet instant facts.
-    # They have an end date but normally no start date.
-    if metric == "assets":
-        return bool(
-            observation.get("end")
-        )
-
-    duration_days = get_duration_days(
-        observation
-    )
-
-    if duration_days is None:
-        return False
-
-    # Annual income/cash-flow facts should cover
-    # approximately one fiscal year.
-    if form == "10-K":
-        return (
-            observation.get("fp") == "FY"
-            and 300 <= duration_days <= 400
-        )
-
-    # For 10-Q, keep approximately one-quarter facts.
-    # This excludes 6-month and 9-month YTD observations.
-    if form == "10-Q":
-        return (
-            60 <= duration_days <= 120
-        )
-
-    return False
 
 
 @mcp.tool()
@@ -219,13 +144,13 @@ def get_financial_fact(
     metric = metric.lower().strip()
     form = form.upper().strip()
 
-    if metric not in METRIC_TO_CONCEPT:
+    if metric not in METRIC_TO_CONCEPTS:
         return json.dumps(
             {
                 "error": "Unsupported metric",
                 "requested_metric": metric,
                 "supported_metrics": list(
-                    METRIC_TO_CONCEPT.keys()
+                    METRIC_TO_CONCEPTS.keys()
                 ),
             },
             indent=2,
@@ -255,171 +180,60 @@ def get_financial_fact(
         ticker
     )
 
-    concept = METRIC_TO_CONCEPT[
-        metric
-    ]
+    best = None
 
-    url = (
-        "https://data.sec.gov/api/xbrl/"
-        "companyconcept/"
-        f"CIK{cik}/"
-        f"us-gaap/{concept}.json"
-    )
-
-    response = requests.get(
-        url,
-        headers=HEADERS,
-        timeout=30,
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
-
-    units = data.get(
-        "units",
-        {},
-    )
-
-    if not units:
-        return json.dumps(
-            {
-                "error": "No units returned by SEC",
-                "metric": metric,
-                "concept": concept,
-            },
-            indent=2,
+    for concept in METRIC_TO_CONCEPTS[metric]:
+        response = requests.get(
+            "https://data.sec.gov/api/xbrl/companyconcept/"
+            f"CIK{cik}/us-gaap/{concept}.json",
+            headers=HEADERS,
+            timeout=30,
         )
 
-    if "USD" in units:
-        unit = "USD"
-    else:
-        unit = next(
-            iter(units)
-        )
-
-    observations = [
-        observation
-        for observation in units[unit]
-        if matches_requested_period(
-            observation=observation,
-            metric=metric,
-            form=form,
-        )
-    ]
-
-    if not observations:
-        return json.dumps(
-            {
-                "error": (
-                    "No observations matched the "
-                    "requested period definition."
-                ),
-                "ticker": ticker.upper(),
-                "metric": metric,
-                "form": form,
-                "concept": concept,
-            },
-            indent=2,
-        )
-
-    # The same historical period may be repeated
-    # in later filings as a comparative figure.
-    # Keep the most recently filed observation
-    # for each distinct period end.
-    latest_by_period_end = {}
-
-    for observation in observations:
-
-        period_end = observation.get(
-            "end"
-        )
-
-        if not period_end:
+        # The issuer has never used this concept.
+        if response.status_code == 404:
             continue
 
-        existing = (
-            latest_by_period_end.get(
-                period_end
-            )
+        response.raise_for_status()
+
+        # Only USD facts are supported. Another unit is never substituted.
+        observations = select_observations(
+            response.json().get("units", {}).get("USD", []),
+            metric=metric,
+            form=form,
+            limit=limit,
         )
 
-        if (
-            existing is None
-            or observation.get(
-                "filed",
-                "",
-            )
-            > existing.get(
-                "filed",
-                "",
-            )
+        # An issuer may have stopped using a concept years ago, so prefer
+        # the concept with the most recent period. Concepts are never mixed.
+        if observations and (
+            best is None
+            or observations[0]["end"] > best["observations"][0]["end"]
         ):
-            latest_by_period_end[
-                period_end
-            ] = observation
-
-    selected = sorted(
-        latest_by_period_end.values(),
-        key=lambda item: item.get(
-            "end",
-            "",
-        ),
-        reverse=True,
-    )[:limit]
-
-    compact_observations = []
-
-    for observation in selected:
-
-        compact_observations.append(
-            {
-                "value": observation.get(
-                    "val"
-                ),
-                "unit": unit,
-                "start": observation.get(
-                    "start"
-                ),
-                "end": observation.get(
-                    "end"
-                ),
-                "duration_days": get_duration_days(
-                    observation
-                ),
-                "filed": observation.get(
-                    "filed"
-                ),
-                "form": observation.get(
-                    "form"
-                ),
-                "fiscal_year": observation.get(
-                    "fy"
-                ),
-                "fiscal_period": observation.get(
-                    "fp"
-                ),
-                "frame": observation.get(
-                    "frame"
-                ),
-                "accession_number": observation.get(
-                    "accn"
-                ),
+            best = {
+                "ticker": ticker.upper(),
+                "company_name": company_name,
+                "metric": metric,
+                "taxonomy": "us-gaap",
+                "concept": concept,
+                "unit": "USD",
+                "observations": observations,
             }
-        )
 
-    result = {
-        "ticker": ticker.upper(),
-        "company_name": company_name,
-        "metric": metric,
-        "taxonomy": "us-gaap",
-        "concept": concept,
-        "unit": unit,
-        "observations": compact_observations,
-    }
+    if best is None:
+        best = {
+            "error": (
+                "No USD observations matched the "
+                "requested period definition."
+            ),
+            "ticker": ticker.upper(),
+            "metric": metric,
+            "form": form,
+            "concepts_checked": list(METRIC_TO_CONCEPTS[metric]),
+        }
 
     return json.dumps(
-        result,
+        best,
         indent=2,
     )
 

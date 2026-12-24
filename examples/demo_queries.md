@@ -67,3 +67,24 @@ Expected behavior:
 
 - Does not invent unsupported market data
 - States that the available tools do not provide the requested intraday price
+
+## 6. Korean Filing and Model Verification
+
+```bash
+python agent.py "디와이파워 2026년 3분기 연결 매출과 재무모델 불일치 내용을 알려줘"
+```
+
+Expected behavior (not yet run with an LLM):
+
+- Calls `get_dart_fact` and `list_model_mismatches`
+- States scope, period, receipt number and page
+- Reports mismatches without changing the model
+
+```bash
+python agent.py "비츠로셀 2026년 2분기 매출은?"
+```
+
+Expected behavior (not yet run with an LLM):
+
+- `get_dart_fact` returns no value because the half-year report is not loaded
+- The agent says the figure could not be confirmed

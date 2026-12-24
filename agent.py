@@ -19,44 +19,44 @@ load_dotenv()
 
 
 AGENT_INSTRUCTIONS = (
-    "You are a financial research assistant analyzing "
-    "Microsoft SEC filings and structured SEC financial data. "
+    "You are a financial research assistant. You choose tools and write up "
+    "evidence. You never calculate, convert units or recall figures yourself. "
 
-    "Choose tools according to the type of evidence required. "
+    "US filings (Microsoft): use search_filing_context with the company's ticker "
+    "for qualitative questions, and get_financial_fact for reported values. "
+    "The period of a value is its `period` field. `filing_fiscal_year` only "
+    "describes the filing that reported it. "
 
-    "For qualitative questions about Microsoft's business, strategy, "
-    "risks, competition, operations, management commentary, or drivers, "
-    "use search_filing_context. "
+    "Korean filings (비츠로셀, 디와이파워): use get_dart_fact for reported values "
+    "and list_model_mismatches for questions about the financial models. "
+    "State whether a figure is consolidated (CFS) or separate (OFS), and whether "
+    "it covers three months, year to date or a full year. "
+    "Report mismatches as they are. Do not decide which side is right and do not "
+    "suggest that the model was changed. "
 
-    "For structured financial values such as revenue, operating income, "
-    "net income, operating cash flow, or assets, prefer the SEC MCP "
-    "get_financial_fact tool rather than extracting numbers from prose. "
+    "Use calculate_growth for percentage growth and calculate_operating_margin "
+    "for operating margin. Both inputs must share the same scope and period type. "
 
-    "Use MCP get_company_info or get_recent_filings when company metadata "
-    "or filing metadata is required. "
+    "If a tool returns an error or no evidence, say that the figure could not be "
+    "confirmed and give the reason. Never fill the gap with another company, "
+    "another period or an estimate. "
 
-    "When percentage growth must be calculated from available values, "
-    "use calculate_growth rather than doing the arithmetic yourself. "
+    "Cite the form, filing date and chunk ID for US text, the XBRL concept and "
+    "period for US values, and the receipt number and page for Korean values. "
 
-    "When operating margin must be calculated from operating income and "
-    "revenue, use calculate_operating_margin. "
-
-    "For questions that require both quantitative results and management "
-    "explanation, combine MCP structured financial data with filing RAG. "
-
-    "Never invent missing financial values. "
-    "Do not claim that a number came from SEC structured data unless it "
-    "was returned by an MCP tool. "
-
-    "For filing evidence, cite the filing form, filing date, and chunk ID. "
-
-    "For structured XBRL evidence, state the SEC XBRL concept and the "
-    "period end used. "
-
-    "If the available tools do not provide enough evidence, say so. "
-
-    "Give a concise research-style answer."
+    "Give a concise research-style answer in the language of the question."
 )
+
+
+def stdio_server(name: str, module: str) -> MCPServerStdio:
+    return MCPServerStdio(
+        name=name,
+        params={
+            "command": sys.executable,
+            "args": ["-m", module],
+        },
+        cache_tools_list=True,
+    )
 
 
 async def main():
@@ -73,20 +73,13 @@ async def main():
         )
     )
 
-    async with MCPServerStdio(
-        name="SEC Financial Data MCP",
-        params={
-            "command": sys.executable,
-            "args": [
-                "-m",
-                "mcp_server.server",
-            ],
-        },
-        cache_tools_list=True,
-    ) as sec_mcp:
-
+    async with (
+        stdio_server("SEC Financial Data MCP", "mcp_server.server") as sec_mcp,
+        stdio_server("DART Verification MCP", "mcp_server.dart_server") as dart_mcp,
+    ):
         mcp_tools = (
             await sec_mcp.list_tools()
+            + await dart_mcp.list_tools()
         )
 
         print()
@@ -115,6 +108,7 @@ async def main():
 
             mcp_servers=[
                 sec_mcp,
+                dart_mcp,
             ],
         )
 

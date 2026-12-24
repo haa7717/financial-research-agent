@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import requests
@@ -73,6 +74,19 @@ def download_filing(
     output_path = output_dir / filename
 
     output_path.write_bytes(response.content)
+
+    # Filing identity that the HTML filename cannot carry.
+    output_path.with_suffix(".json").write_text(
+        json.dumps(
+            {
+                "accession_number": filing["accession_number"],
+                "period_end": filing.get("report_date"),
+                "source_url": url,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
 
     print("Saved to:", output_path)
     print("File size:", len(response.content), "bytes")

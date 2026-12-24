@@ -10,15 +10,30 @@ load_dotenv()
 SEC_USER_AGENT = os.getenv("SEC_USER_AGENT")
 
 HEADERS = {
-    "User-Agent": SEC_USER_AGENT,
+    "User-Agent": SEC_USER_AGENT or "",
     "Accept-Encoding": "gzip, deflate",
 }
+
+
+def require_user_agent():
+    """
+    SEC rejects automated requests without a contact in the User-Agent.
+    Fail with a clear message instead of an unexplained 403.
+    """
+
+    if not SEC_USER_AGENT:
+        raise RuntimeError(
+            "SEC_USER_AGENT is not set. Add it to .env, "
+            "for example: project-name your_email@example.com"
+        )
 
 
 def get_cik_from_ticker(ticker: str):
     """
     Find the SEC CIK and company name for a stock ticker.
     """
+
+    require_user_agent()
 
     url = "https://www.sec.gov/files/company_tickers.json"
 
@@ -84,6 +99,7 @@ def get_recent_filings(
             filing = {
                 "form": form,
                 "filing_date": recent["filingDate"][i],
+                "report_date": recent["reportDate"][i],
                 "accession_number": recent["accessionNumber"][i],
                 "primary_document": recent["primaryDocument"][i],
             }

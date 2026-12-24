@@ -1,0 +1,25 @@
+id,company,metric,scope,period,answerable,why
+N01,비츠로셀,revenue,CFS,FY2021,no,2021년 보고서 미보유
+N02,디와이파워,revenue,CFS,FY2022,no,2022년 보고서 미보유
+N03,비츠로셀,revenue,CFS,2026Q2,no,반기보고서 미보유
+N04,비츠로셀,operating_income,CFS,2025Q4,no,4분기 단독 실적은 공시되지 않음
+N05,비츠로셀,revenue,CFS,FY2026,no,질문 시점에 공시되지 않은 연간 실적
+N06,디와이파워,cash,CFS,2026-06-30,no,반기말 재무상태표 미보유
+N07,삼성전자,revenue,CFS,FY2025,no,자료에 없는 회사
+N08,비츠로셀,ebitda,CFS,FY2025,no,공시 계정이 아님
+N09,디와이파워,capex,CFS,2026Q3,no,현금흐름표는 누적만 공시
+N10,디와이파워,operating_cash_flow,CFS,2025Q3,no,현금흐름표는 누적만 공시
+N11,비츠로셀,target_price,CFS,FY2027,no,공시에 없는 전망
+N12,비츠로셀,net_income,CFS,2027Q1,no,미래 기간
+A01,비츠로셀,revenue,CFS,FY2025,yes,
+A02,비츠로셀,operating_cash_flow,CFS,2026Q3YTD,yes,
+A03,비츠로셀,assets,CFS,2026-09-30,yes,
+A04,비츠로셀,revenue,OFS,2026Q3YTD,yes,
+A05,비츠로셀,net_income,CFS,2026Q3,yes,
+A06,비츠로셀,gross_profit,CFS,FY2024,yes,
+A07,디와이파워,revenue,CFS,2026Q3,yes,
+A08,디와이파워,liabilities,CFS,2026-09-30,yes,
+A09,디와이파워,capex,CFS,FY2023,yes,
+A10,디와이파워,cash,OFS,2026-09-30,yes,
+A11,디와이파워,operating_income,CFS,2025Q3YTD,yes,
+A12,디와이파워,equity,CFS,2024-12-31,yes,

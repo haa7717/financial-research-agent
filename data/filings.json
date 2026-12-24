@@ -1,0 +1,9 @@
+{
+  "note": "접수번호와 제출일은 재무모델 Sources 시트에서 옮겼다. PDF 자체에는 접수번호가 없다. PDF는 저장소에 포함하지 않는다.",
+  "filings": [
+    {"company": "비츠로셀", "cover_name": "비츠로셀", "rcept_no": "20261112000289", "filed": "2026-11-12", "report": "2026년 3분기 분기보고서", "period_start": "2026-01-01", "period_end": "2026-09-30", "file": "vitzrocell_2026q3.pdf"},
+    {"company": "비츠로셀", "cover_name": "비츠로셀", "rcept_no": "20260317000858", "filed": "2026-03-17", "report": "2025년 사업보고서", "period_start": "2025-01-01", "period_end": "2025-12-31", "file": "vitzrocell_fy2025.pdf"},
+    {"company": "디와이파워", "cover_name": "디와이파워", "rcept_no": "20261112000504", "filed": "2026-11-12", "report": "2026년 3분기 분기보고서", "period_start": "2026-01-01", "period_end": "2026-09-30", "file": "dypower_2026q3.pdf"},
+    {"company": "디와이파워", "cover_name": "디와이파워", "rcept_no": "20260316001465", "filed": "2026-03-16", "report": "2025년 사업보고서", "period_start": "2025-01-01", "period_end": "2025-12-31", "file": "dypower_fy2025.pdf"}
+  ]
+}

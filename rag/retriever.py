@@ -71,9 +71,51 @@ def embed_query(
     )
 
 
+def allowed_indices(
+    chunks: list[dict],
+    ticker: str,
+    form: str | None = None,
+    filing_date: str | None = None,
+) -> list[int]:
+    """
+    Restrict the search to one company, and optionally one form or filing.
+
+    Similarity alone cannot tell companies or periods apart, so the filter
+    runs before ranking. No match returns an empty list, never another company.
+    """
+
+    return [
+        index
+        for index, chunk in enumerate(chunks)
+        if chunk["ticker"].upper() == ticker.upper()
+        and (form is None or chunk["form"] == form)
+        and (filing_date is None or chunk["filing_date"] == filing_date)
+    ]
+
+
+def rank(
+    embeddings: np.ndarray,
+    query_embedding: np.ndarray,
+    indices: list[int],
+    top_k: int,
+) -> list[tuple[int, float]]:
+    """Return (chunk index, cosine similarity) for the allowed chunks."""
+
+    scores = embeddings[indices] @ query_embedding
+    order = np.argsort(scores)[::-1][:top_k]
+
+    return [
+        (indices[int(i)], float(scores[i]))
+        for i in order
+    ]
+
+
 def search_chunks(
     query: str,
     top_k: int = 5,
+    ticker: str = "MSFT",
+    form: str | None = None,
+    filing_date: str | None = None,
 ) -> list[dict]:
 
     chunks = load_chunks()
@@ -87,32 +129,27 @@ def search_chunks(
             "Number of chunks and embeddings do not match."
         )
 
-    query_embedding = embed_query(
-        query
+    indices = allowed_indices(
+        chunks,
+        ticker,
+        form,
+        filing_date,
     )
 
-    scores = (
-        embeddings
-        @ query_embedding
-    )
-
-    top_indices = np.argsort(
-        scores
-    )[::-1][:top_k]
+    if not indices:
+        return []
 
     results = []
 
-    for index in top_indices:
-
-        chunk = chunks[int(index)].copy()
-
-        chunk["score"] = float(
-            scores[index]
-        )
-
-        results.append(
-            chunk
-        )
+    for index, score in rank(
+        embeddings,
+        embed_query(query),
+        indices,
+        top_k,
+    ):
+        chunk = chunks[index].copy()
+        chunk["score"] = score
+        results.append(chunk)
 
     return results
 

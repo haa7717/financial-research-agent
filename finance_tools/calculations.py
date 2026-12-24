@@ -4,6 +4,9 @@ def calculate_growth(
 ) -> dict:
     """
     Calculate absolute and percentage change between two values.
+
+    A percentage change from a negative base has no usable meaning
+    (a swing from -100 to +50 would print as -150%), so it is withheld.
     """
 
     if previous == 0:
@@ -13,22 +16,24 @@ def calculate_growth(
 
     absolute_change = current - previous
 
-    percent_change = (
-        absolute_change / previous
-    ) * 100
-
-    return {
+    result = {
         "current": current,
         "previous": previous,
-        "absolute_change": round(
-            absolute_change,
-            4,
-        ),
-        "percent_change": round(
-            percent_change,
-            4,
-        ),
+        "absolute_change": round(absolute_change, 4),
+        "percent_change": None,
     }
+
+    if previous < 0:
+        result["note"] = (
+            "Percentage change is not meaningful for a negative base."
+        )
+    else:
+        result["percent_change"] = round(
+            absolute_change / previous * 100,
+            4,
+        )
+
+    return result
 
 
 def calculate_operating_margin(
@@ -39,20 +44,16 @@ def calculate_operating_margin(
     Calculate operating margin as a percentage of revenue.
     """
 
-    if revenue == 0:
+    if revenue <= 0:
         raise ValueError(
-            "Revenue cannot be zero when calculating operating margin."
+            "Revenue must be positive when calculating operating margin."
         )
-
-    margin_percent = (
-        operating_income / revenue
-    ) * 100
 
     return {
         "operating_income": operating_income,
         "revenue": revenue,
         "operating_margin_percent": round(
-            margin_percent,
+            operating_income / revenue * 100,
             4,
         ),
     }

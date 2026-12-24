@@ -57,3 +57,11 @@ def test_operating_margin_zero_revenue():
             operating_income=10,
             revenue=0,
         )
+
+
+def test_growth_from_negative_base_is_withheld():
+    result = calculate_growth(current=50, previous=-100)
+
+    assert result["absolute_change"] == 150
+    assert result["percent_change"] is None
+    assert "note" in result
